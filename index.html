@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Oddword — Social Deduction Word Game</title>
   <meta name="description" content="Play Oddword with friends on separate devices — choose Game Master or Player, share subtle clues, and vote to uncover the minority." />
-  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <style>
     :root {
       --bg: hsl(38, 28%, 96%);
@@ -656,11 +655,20 @@
     </div>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script>
     (() => {
       'use strict';
 
       const PEER_PREFIX = 'oddword-v2-room-';
+      const MQTT_PREFIX = 'oddword/v3/';
+      const MQTT_BROKERS = [
+        'wss://mqtt.eclipseprojects.io:443/mqtt',
+        'wss://broker.emqx.io:8084/mqtt',
+        'wss://broker.hivemq.com:8884/mqtt'
+      ];
+      const FORCE_RELAY = new URLSearchParams(window.location.search).get('relay') === '1';
       const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
       const WORD_PAIRS = [
@@ -730,8 +738,10 @@
         hostStatus: 'idle', // 'idle' | 'connecting' | 'online' | 'local-only' | 'error'
         hostError: '',
         peer: null,
+        peerOpen: false,
+        mqttClients: [], // { url, client, connected }
         bc: null,
-        conns: new Map(), // playerId -> { type: 'peer'|'bc', conn, clientId }
+        conns: new Map(), // playerId -> { type: 'peer'|'mqtt'|'bc', conn, clientId }
 
         phase: 'lobby', // 'lobby' | 'deal' | 'clues' | 'vote' | 'tiebreak' | 'results'
         roundNumber: 1,
@@ -772,8 +782,10 @@
         clientId: '',
         status: 'idle', // 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'
         error: '',
-        transport: null, // { type: 'peer'|'bc', send(msg), close() }
+        transport: null, // { type: 'peer'|'mqtt'|'bc', send(msg), close() }
         peer: null,
+        mqttClients: [],
+        connectTimers: [],
         bc: null,
         view: null, // sanitized state snapshot pushed by GM
         wordVisible: false,
@@ -1079,17 +1091,59 @@
       // GAME MASTER ENGINE (Authoritative Host)
       // ============================================================
 
+      let gmSessionSeq = 0;
+      let playerAttemptSeq = 0;
+
+      function parseMqttPayload(payload) {
+        try {
+          const text = typeof payload === 'string'
+            ? payload
+            : (payload && typeof payload.toString === 'function' ? payload.toString() : new TextDecoder().decode(payload));
+          return JSON.parse(text);
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function updateGmHostStatus() {
+        const prevStatus = gm.hostStatus;
+        const prevError = gm.hostError;
+        const hasMqtt = gm.mqttClients.some((m) => m.connected);
+        if (hasMqtt || gm.peerOpen) {
+          gm.hostStatus = 'online';
+          gm.hostError = '';
+        } else if (gm.mqttClients.some((m) => !m.dead) || (gm.peer && !gm.peer.destroyed)) {
+          gm.hostStatus = 'connecting';
+        } else {
+          gm.hostStatus = 'local-only';
+          gm.hostError = 'Cloud relay unavailable — local browser-tab mode is still active.';
+        }
+        if (gm.hostStatus !== prevStatus || gm.hostError !== prevError) {
+          render();
+        }
+      }
+
       function teardownGm() {
+        gmSessionSeq += 1;
         try {
           gm.conns.forEach((entry) => {
             if (entry.type === 'peer') entry.conn.close();
           });
         } catch (_) {}
         gm.conns.clear();
+        if (gm.mqttClients && gm.mqttClients.length) {
+          gm.mqttClients.forEach((entry) => {
+            entry.dead = true;
+            entry.connected = false;
+            try { entry.client.end(true); } catch (_) {}
+          });
+          gm.mqttClients = [];
+        }
         if (gm.peer) {
           try { gm.peer.destroy(); } catch (_) {}
           gm.peer = null;
         }
+        gm.peerOpen = false;
         if (gm.bc) {
           try { gm.bc.close(); } catch (_) {}
           gm.bc = null;
@@ -1099,9 +1153,22 @@
       }
 
       function teardownPlayer() {
+        playerAttemptSeq += 1;
+        if (playerClient.connectTimers && playerClient.connectTimers.length) {
+          playerClient.connectTimers.forEach((t) => {
+            try { clearTimeout(t); clearInterval(t); } catch (_) {}
+          });
+          playerClient.connectTimers = [];
+        }
         if (playerClient.transport) {
           try { playerClient.transport.close(); } catch (_) {}
           playerClient.transport = null;
+        }
+        if (playerClient.mqttClients && playerClient.mqttClients.length) {
+          playerClient.mqttClients.forEach((c) => {
+            try { c.end(true); } catch (_) {}
+          });
+          playerClient.mqttClients = [];
         }
         if (playerClient.peer) {
           try { playerClient.peer.destroy(); } catch (_) {}
@@ -1126,6 +1193,7 @@
 
       function startHostingRoom(restoredSnapshot = null) {
         teardownAll();
+        const sessionId = ++gmSessionSeq;
         if (restoredSnapshot) {
           gm.roomCode = restoredSnapshot.roomCode;
           gm.phase = restoredSnapshot.phase || 'lobby';
@@ -1186,10 +1254,11 @@
         saveGmSnapshot();
         render();
 
-        // Always open BroadcastChannel for instant same-browser multi-tab support
-        if (typeof BroadcastChannel !== 'undefined') {
+        // 1. Always open BroadcastChannel for instant same-browser multi-tab support
+        if (!FORCE_RELAY && typeof BroadcastChannel !== 'undefined') {
           gm.bc = new BroadcastChannel('oddword-local-' + gm.roomCode);
           gm.bc.onmessage = (ev) => {
+            if (sessionId !== gmSessionSeq) return;
             const msg = ev.data;
             if (!msg || msg.to !== 'gm') return;
             if (msg.type === 'ping-host') {
@@ -1204,20 +1273,98 @@
           };
         }
 
-        // Open PeerJS WebRTC host for cross-device internet play
+        // 2. Primary cross-device relay: Secure WebSocket (MQTT over WSS, Port 443 first)
+        if (typeof window.mqtt !== 'undefined' && typeof window.mqtt.connect === 'function') {
+          const gmTopic = MQTT_PREFIX + gm.roomCode + '/gm';
+          MQTT_BROKERS.forEach((brokerUrl, idx) => {
+            try {
+              const client = window.mqtt.connect(brokerUrl, {
+                clientId: 'ow_gm_' + gm.roomCode + '_' + idx + '_' + Math.random().toString(36).slice(2, 7),
+                clean: true,
+                connectTimeout: 6000,
+                reconnectPeriod: 2500,
+                keepalive: 30
+              });
+              const entry = { url: brokerUrl, client, connected: false, everConnected: false, dead: false };
+              gm.mqttClients.push(entry);
+
+              client.on('connect', () => {
+                if (sessionId !== gmSessionSeq) {
+                  try { client.end(true); } catch (_) {}
+                  return;
+                }
+                entry.connected = true;
+                entry.everConnected = true;
+                entry.dead = false;
+                client.subscribe(gmTopic, { qos: 0 });
+                updateGmHostStatus();
+              });
+
+              client.on('message', (_topic, payload) => {
+                if (sessionId !== gmSessionSeq) return;
+                const msg = parseMqttPayload(payload);
+                if (!msg || !msg.type || !msg.from) return;
+                const replyTopic = MQTT_PREFIX + gm.roomCode + '/c/' + msg.from;
+                if (msg.type === 'ping-host') {
+                  if (client.connected) {
+                    client.publish(replyTopic, JSON.stringify({ type: 'pong-host', roomCode: gm.roomCode }), { qos: 0 });
+                  }
+                  return;
+                }
+                handleGmIncomingMessage(msg, {
+                  type: 'mqtt',
+                  client,
+                  clientId: msg.from,
+                  send: (outPayload) => {
+                    if (client.connected) {
+                      client.publish(replyTopic, JSON.stringify(outPayload), { qos: 0 });
+                    }
+                  }
+                });
+              });
+
+              client.on('close', () => {
+                if (sessionId !== gmSessionSeq) return;
+                entry.connected = false;
+                if (!entry.everConnected) {
+                  entry.dead = true;
+                  try { client.end(true); } catch (_) {}
+                }
+                updateGmHostStatus();
+              });
+
+              client.on('error', () => {
+                if (sessionId !== gmSessionSeq) return;
+                entry.connected = false;
+                if (!entry.everConnected) {
+                  entry.dead = true;
+                  try { client.end(true); } catch (_) {}
+                }
+                updateGmHostStatus();
+              });
+            } catch (_) {}
+          });
+        }
+
+        // 3. Secondary cross-device transport: PeerJS WebRTC
         if (typeof window.Peer !== 'undefined') {
           try {
             const peer = new window.Peer(PEER_PREFIX + gm.roomCode, { config: ICE_CONFIG });
             gm.peer = peer;
 
             peer.on('open', () => {
-              gm.hostStatus = 'online';
-              gm.hostError = '';
-              render();
+              if (sessionId !== gmSessionSeq) {
+                try { peer.destroy(); } catch (_) {}
+                return;
+              }
+              gm.peerOpen = true;
+              updateGmHostStatus();
             });
 
             peer.on('connection', (conn) => {
+              if (sessionId !== gmSessionSeq) return;
               conn.on('data', (msg) => {
+                if (sessionId !== gmSessionSeq) return;
                 handleGmIncomingMessage(msg, {
                   type: 'peer',
                   conn,
@@ -1229,6 +1376,7 @@
               });
 
               conn.on('close', () => {
+                if (sessionId !== gmSessionSeq) return;
                 gm.players.forEach((p) => {
                   const entry = gm.conns.get(p.id);
                   if (entry && entry.type === 'peer' && entry.conn === conn) {
@@ -1241,23 +1389,37 @@
               });
             });
 
+            peer.on('disconnected', () => {
+              if (sessionId !== gmSessionSeq) return;
+              gm.peerOpen = false;
+              updateGmHostStatus();
+              if (!peer.destroyed) {
+                setTimeout(() => {
+                  if (sessionId === gmSessionSeq && gm.peer === peer && peer.disconnected && !peer.destroyed) {
+                    try { peer.reconnect(); } catch (_) {}
+                  }
+                }, 1500);
+              }
+            });
+
             peer.on('error', (err) => {
-              if (err && err.type === 'unavailable-id') {
-                // Collision on room code — retry with fresh code
+              if (sessionId !== gmSessionSeq) return;
+              if (err && err.type === 'unavailable-id' && !restoredSnapshot && gm.players.length === 0 && !gm.mqttClients.some((m) => m.connected)) {
                 startHostingRoom();
                 return;
               }
-              gm.hostStatus = 'local-only';
-              gm.hostError = 'Cloud relay unavailable — local browser-tab mode is still active.';
-              render();
+              gm.peerOpen = false;
+              try { peer.destroy(); } catch (_) {}
+              if (gm.peer === peer) gm.peer = null;
+              updateGmHostStatus();
             });
           } catch (_) {
-            gm.hostStatus = 'local-only';
-            render();
+            gm.peerOpen = false;
           }
-        } else {
-          gm.hostStatus = 'local-only';
-          render();
+        }
+
+        if (!gm.mqttClients.length && !gm.peer) {
+          updateGmHostStatus();
         }
       }
 
@@ -1687,22 +1849,49 @@
         const reuseToken = preferredToken || (saved && saved.roomCode === roomCode && saved.name.toLowerCase() === name.toLowerCase() ? saved.token : null);
 
         teardownPlayer();
+        const attemptId = ++playerAttemptSeq;
         playerClient.roomCode = roomCode;
         playerClient.name = name;
         playerClient.token = reuseToken || getOrCreatePlayerToken(roomCode);
-        playerClient.clientId = 'cli_' + Math.random().toString(36).slice(2);
+        playerClient.clientId = 'cli_' + Math.random().toString(36).slice(2, 12);
         playerClient.status = 'connecting';
         playerClient.error = '';
         render();
 
         let resolved = false;
+        let anyCloudRelayConnected = false;
 
-        function attachTransport(transport) {
-          if (resolved) {
+        function clearConnectTimers() {
+          playerClient.connectTimers.forEach((t) => {
+            try { clearTimeout(t); clearInterval(t); } catch (_) {}
+          });
+          playerClient.connectTimers = [];
+        }
+
+        function cleanupLosers(winnerRef) {
+          clearConnectTimers();
+          if (playerClient.bc && playerClient.bc !== winnerRef) {
+            try { playerClient.bc.close(); } catch (_) {}
+            playerClient.bc = null;
+          }
+          playerClient.mqttClients = playerClient.mqttClients.filter((c) => {
+            if (c === winnerRef) return true;
+            try { c.end(true); } catch (_) {}
+            return false;
+          });
+          if (playerClient.peer && playerClient.peer !== winnerRef) {
+            try { playerClient.peer.destroy(); } catch (_) {}
+            playerClient.peer = null;
+          }
+        }
+
+        function attachTransport(transport, winnerRef) {
+          if (attemptId !== playerAttemptSeq || resolved) {
             transport.close();
             return;
           }
           resolved = true;
+          cleanupLosers(winnerRef);
           playerClient.transport = transport;
           transport.send({
             type: 'join',
@@ -1713,10 +1902,11 @@
 
         // Step 1: Quick check if a local browser tab is hosting this room (BroadcastChannel)
         let localFound = false;
-        if (typeof BroadcastChannel !== 'undefined') {
+        if (!FORCE_RELAY && typeof BroadcastChannel !== 'undefined') {
           const bc = new BroadcastChannel('oddword-local-' + roomCode);
           playerClient.bc = bc;
           bc.onmessage = (ev) => {
+            if (attemptId !== playerAttemptSeq) return;
             const msg = ev.data;
             if (!msg || msg.to !== playerClient.clientId) return;
             if (msg.type === 'pong-host' && !resolved) {
@@ -1725,7 +1915,7 @@
                 type: 'bc',
                 send: (payload) => bc.postMessage({ ...payload, to: 'gm', from: playerClient.clientId }),
                 close: () => bc.close()
-              });
+              }, bc);
               return;
             }
             handlePlayerIncomingMessage(msg);
@@ -1733,68 +1923,171 @@
           bc.postMessage({ to: 'gm', from: playerClient.clientId, type: 'ping-host' });
         }
 
-        // Step 2: If no local host responded within 260ms, connect over WebRTC (PeerJS)
-        setTimeout(() => {
-          if (localFound || resolved) return;
+        // Step 2: Connect cross-device via port-443 MQTT WSS relays + PeerJS in parallel
+        const startRemoteDelay = (!FORCE_RELAY && typeof BroadcastChannel !== 'undefined') ? 260 : 0;
+        const remoteTimer = setTimeout(() => {
+          if (attemptId !== playerAttemptSeq || localFound || resolved) return;
           if (playerClient.bc) {
             try { playerClient.bc.close(); } catch (_) {}
             playerClient.bc = null;
           }
 
-          if (typeof window.Peer === 'undefined') {
+          const hasMqtt = typeof window.mqtt !== 'undefined' && typeof window.mqtt.connect === 'function';
+          const hasPeer = typeof window.Peer !== 'undefined';
+
+          if (!hasMqtt && !hasPeer) {
             playerClient.status = 'error';
             playerClient.error = 'Could not load multiplayer networking. Check your internet connection and reload.';
             render();
             return;
           }
 
-          const peer = new window.Peer({ config: ICE_CONFIG });
-          playerClient.peer = peer;
-
           const connectTimeout = setTimeout(() => {
-            if (!resolved && playerClient.status === 'connecting') {
-              playerClient.status = 'error';
-              playerClient.error = `Could not reach Room "${roomCode}". Check the code and make sure the Game Master's screen is open.`;
-              render();
-            }
-          }, 10000);
+            if (attemptId !== playerAttemptSeq || resolved) return;
+            cleanupLosers(null);
+            playerClient.status = 'error';
+            playerClient.error = anyCloudRelayConnected
+              ? `Could not reach Room "${roomCode}". Double-check the code and make sure the Game Master's screen is open.`
+              : 'Could not reach the multiplayer relay. Check your internet connection and try again.';
+            render();
+          }, 15000);
+          playerClient.connectTimers.push(connectTimeout);
 
-          peer.on('open', () => {
-            const conn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
-            conn.on('open', () => {
-              clearTimeout(connectTimeout);
-              attachTransport({
-                type: 'peer',
-                send: (payload) => { if (conn.open) conn.send(payload); },
-                close: () => conn.close()
+          // 2a. Race MQTT-over-WSS brokers (port 443 primary — works across cellular & corporate Wi-Fi)
+          if (hasMqtt) {
+            const gmTopic = MQTT_PREFIX + roomCode + '/gm';
+            const myTopic = MQTT_PREFIX + roomCode + '/c/' + playerClient.clientId;
+
+            MQTT_BROKERS.forEach((brokerUrl, idx) => {
+              try {
+                const client = window.mqtt.connect(brokerUrl, {
+                  clientId: 'ow_p_' + playerClient.clientId.slice(-8) + '_' + idx,
+                  clean: true,
+                  connectTimeout: 6000,
+                  reconnectPeriod: 0,
+                  keepalive: 30
+                });
+                playerClient.mqttClients.push(client);
+                let isWinner = false;
+
+                client.on('connect', () => {
+                  if (attemptId !== playerAttemptSeq) {
+                    try { client.end(true); } catch (_) {}
+                    return;
+                  }
+                  anyCloudRelayConnected = true;
+                  client.subscribe(myTopic, { qos: 0 }, (err) => {
+                    if (err || attemptId !== playerAttemptSeq) return;
+                    if (isWinner) {
+                      client.publish(gmTopic, JSON.stringify({
+                        type: 'join',
+                        name: playerClient.name,
+                        token: playerClient.token,
+                        from: playerClient.clientId
+                      }), { qos: 0 });
+                      return;
+                    }
+                    if (resolved) return;
+                    const sendPing = () => {
+                      if (!resolved && attemptId === playerAttemptSeq && client.connected) {
+                        client.publish(gmTopic, JSON.stringify({
+                          type: 'ping-host',
+                          from: playerClient.clientId
+                        }), { qos: 0 });
+                      }
+                    };
+                    sendPing();
+                    const pingTimer = setInterval(sendPing, 1600);
+                    playerClient.connectTimers.push(pingTimer);
+                  });
+                });
+
+                client.on('message', (_topic, payload) => {
+                  if (attemptId !== playerAttemptSeq) return;
+                  const msg = parseMqttPayload(payload);
+                  if (!msg || !msg.type) return;
+                  if (msg.type === 'pong-host' && !resolved) {
+                    isWinner = true;
+                    if (client.options) client.options.reconnectPeriod = 2500;
+                    attachTransport({
+                      type: 'mqtt',
+                      send: (outPayload) => {
+                        if (client.connected) {
+                          client.publish(gmTopic, JSON.stringify({
+                            ...outPayload,
+                            from: playerClient.clientId
+                          }), { qos: 0 });
+                        }
+                      },
+                      close: () => { try { client.end(true); } catch (_) {} }
+                    }, client);
+                    return;
+                  }
+                  if (isWinner) handlePlayerIncomingMessage(msg);
+                });
+
+                client.on('close', () => {
+                  if (attemptId === playerAttemptSeq && isWinner && app.mode === 'player') {
+                    playerClient.status = 'reconnecting';
+                    render();
+                  }
+                });
+
+                client.on('error', () => {
+                  if (!isWinner) {
+                    try { client.end(true); } catch (_) {}
+                  }
+                });
+              } catch (_) {}
+            });
+          }
+
+          // 2b. Race PeerJS WebRTC in parallel as backup
+          if (hasPeer) {
+            try {
+              const peer = new window.Peer({ config: ICE_CONFIG });
+              playerClient.peer = peer;
+              let isPeerWinner = false;
+
+              peer.on('open', () => {
+                if (attemptId !== playerAttemptSeq || resolved) {
+                  try { peer.destroy(); } catch (_) {}
+                  return;
+                }
+                anyCloudRelayConnected = true;
+                const conn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+                conn.on('open', () => {
+                  if (attemptId !== playerAttemptSeq || resolved) {
+                    try { conn.close(); } catch (_) {}
+                    return;
+                  }
+                  isPeerWinner = true;
+                  attachTransport({
+                    type: 'peer',
+                    send: (payload) => { if (conn.open) conn.send(payload); },
+                    close: () => conn.close()
+                  }, peer);
+                });
+                conn.on('data', (msg) => {
+                  if (attemptId === playerAttemptSeq && isPeerWinner) handlePlayerIncomingMessage(msg);
+                });
+                conn.on('close', () => {
+                  if (attemptId === playerAttemptSeq && isPeerWinner && app.mode === 'player') {
+                    playerClient.status = 'reconnecting';
+                    render();
+                  }
+                });
               });
-            });
-            conn.on('data', (msg) => handlePlayerIncomingMessage(msg));
-            conn.on('close', () => {
-              if (app.mode === 'player') {
-                playerClient.status = 'reconnecting';
-                render();
-              }
-            });
-            conn.on('error', () => {
-              clearTimeout(connectTimeout);
-              playerClient.status = 'error';
-              playerClient.error = `Connection to Room "${roomCode}" failed. Verify the room code and try again.`;
-              render();
-            });
-          });
 
-          peer.on('error', (err) => {
-            clearTimeout(connectTimeout);
-            if (!resolved) {
-              playerClient.status = 'error';
-              playerClient.error = err && err.type === 'peer-unavailable'
-                ? `Room "${roomCode}" was not found. Double-check the code with the Game Master.`
-                : 'Connection error — please try joining again.';
-              render();
-            }
-          });
-        }, 260);
+              peer.on('error', () => {
+                if (!isPeerWinner) {
+                  try { peer.destroy(); } catch (_) {}
+                }
+              });
+            } catch (_) {}
+          }
+        }, startRemoteDelay);
+        playerClient.connectTimers.push(remoteTimer);
       }
 
       function playerSend(payload) {
@@ -3052,8 +3345,14 @@
         if (app.mode === 'player' && playerClient.status === 'reconnecting' && playerClient.roomCode && playerClient.name) {
           connectAsPlayer(playerClient.roomCode, playerClient.name, playerClient.token);
         }
-        if (app.mode === 'gm' && gm.peer && gm.peer.disconnected && !gm.peer.destroyed) {
-          try { gm.peer.reconnect(); } catch (_) {}
+        if (app.mode === 'gm') {
+          if (gm.peer && gm.peer.disconnected && !gm.peer.destroyed) {
+            try { gm.peer.reconnect(); } catch (_) {}
+          }
+          if (gm.hostStatus === 'local-only') {
+            const snap = loadGmSnapshot();
+            if (snap) startHostingRoom(snap);
+          }
         }
       }
 
