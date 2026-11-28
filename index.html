@@ -4,7 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Oddword — Social Deduction Word Game</title>
-  <meta name="description" content="Play Oddword — a social deduction word game where players receive secret majority or minority words, give subtle clues, and vote to uncover the minority." />
+  <meta name="description" content="Play Oddword with friends on separate devices — choose Game Master or Player, share subtle clues, and vote to uncover the minority." />
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
   <style>
     :root {
       --bg: hsl(38, 28%, 96%);
@@ -40,7 +41,6 @@
       --shadow-md: 0 8px 24px hsla(24, 24%, 14%, 0.12);
       --radius-lg: 14px;
       --radius-md: 10px;
-      --radius-sm: 7px;
       --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
@@ -130,13 +130,13 @@
     }
 
     .container {
-      max-width: 780px;
+      max-width: 800px;
       margin: 0 auto;
-      padding: 20px 16px 48px;
+      padding: 20px 16px 56px;
     }
 
     @media (min-width: 640px) {
-      .container { padding: 28px 24px 56px; }
+      .container { padding: 28px 24px 64px; }
     }
 
     .hidden { display: none !important; }
@@ -177,18 +177,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 700;
+      font-weight: 800;
       font-size: 14px;
       letter-spacing: -0.02em;
       background-color: color-mix(in srgb, var(--primary) 13%, transparent);
       color: var(--primary);
       flex-shrink: 0;
-    }
-
-    .brand-title-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
     }
 
     .brand-title {
@@ -213,7 +207,7 @@
 
     /* Stepper */
     .stepper {
-      padding: 13px 0;
+      padding: 12px 0;
       border-bottom: 1px solid var(--border-soft);
       overflow-x: auto;
     }
@@ -229,11 +223,7 @@
       font-size: 12px;
     }
 
-    .stepper-sep {
-      color: var(--muted);
-      opacity: 0.4;
-      user-select: none;
-    }
+    .stepper-sep { color: var(--muted); opacity: 0.35; user-select: none; }
 
     .step-pill {
       padding: 4px 10px;
@@ -241,27 +231,19 @@
       color: var(--muted);
     }
 
-    .step-pill.past {
-      color: var(--fg);
-      font-weight: 500;
-    }
-
+    .step-pill.past { color: var(--fg); font-weight: 500; }
     .step-pill.current {
       background-color: color-mix(in srgb, var(--primary) 13%, transparent);
       color: var(--primary);
       font-weight: 600;
     }
 
-    /* Main */
-    .main {
-      padding-top: 22px;
-    }
-
+    .main { padding-top: 22px; }
     .stack { display: flex; flex-direction: column; gap: 18px; }
-    .stack-sm { display: flex; flex-direction: column; gap: 10px; }
     .stack-md { display: flex; flex-direction: column; gap: 14px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 10px; }
 
-    /* Cards & Surfaces */
+    /* Cards */
     .card {
       background-color: var(--card);
       border: 1px solid var(--border);
@@ -289,7 +271,7 @@
       color: inherit;
       text-align: left;
       width: 100%;
-      transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease;
+      transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
     }
 
     .interactive-card:hover:not(:disabled) {
@@ -298,8 +280,27 @@
       transform: translateY(-1px);
     }
 
-    .interactive-card:active:not(:disabled) {
-      transform: translateY(0);
+    .interactive-card:active:not(:disabled) { transform: translateY(0); }
+
+    .role-card {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .role-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 11px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
     }
 
     .selected-ring {
@@ -316,7 +317,7 @@
     /* Typography */
     h2 {
       margin: 0;
-      font-size: 18px;
+      font-size: 19px;
       font-weight: 700;
       letter-spacing: -0.02em;
       line-height: 1.25;
@@ -345,13 +346,9 @@
     }
     .tabular { font-variant-numeric: tabular-nums; }
     .mono { font-family: var(--font-mono); }
-    .truncate {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-    /* Layout helpers */
+    /* Layout */
     .row-between {
       display: flex;
       flex-wrap: wrap;
@@ -377,7 +374,7 @@
     .grid-2 {
       display: grid;
       grid-template-columns: 1fr;
-      gap: 10px;
+      gap: 12px;
     }
 
     @media (min-width: 600px) {
@@ -399,11 +396,7 @@
       line-height: 1.2;
     }
 
-    .btn:disabled {
-      opacity: 0.42;
-      cursor: not-allowed;
-    }
-
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
     .btn-md { font-size: 14px; padding: 10px 18px; }
     .btn-sm { font-size: 12px; padding: 7px 12px; border-radius: 8px; }
     .btn-icon { width: 34px; height: 34px; padding: 0; font-size: 16px; border-radius: 8px; }
@@ -413,11 +406,7 @@
       background-color: var(--primary);
       color: var(--primary-fg);
     }
-
-    .btn-primary:hover:not(:disabled) {
-      background-color: var(--primary-hover);
-    }
-
+    .btn-primary:hover:not(:disabled) { background-color: var(--primary-hover); }
     .btn-primary:active:not(:disabled) { transform: scale(0.99); }
 
     .btn-secondary {
@@ -425,7 +414,6 @@
       color: var(--secondary-fg);
       border-color: var(--border);
     }
-
     .btn-secondary:hover:not(:disabled) {
       background-color: color-mix(in srgb, var(--fg) 7%, var(--secondary));
       border-color: color-mix(in srgb, var(--fg) 22%, var(--border));
@@ -435,7 +423,6 @@
       background-color: transparent;
       color: var(--muted);
     }
-
     .btn-ghost:hover:not(:disabled) {
       background-color: color-mix(in srgb, var(--fg) 6%, transparent);
       color: var(--fg);
@@ -448,7 +435,7 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
       font-family: inherit;
-      font-size: 14px;
+      font-size: 15px;
       padding: 10px 13px;
       width: 100%;
       min-width: 0;
@@ -462,11 +449,16 @@
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 16%, transparent);
     }
 
-    .form-inline {
-      display: flex;
-      gap: 8px;
+    .code-input {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      text-align: center;
     }
 
+    .form-inline { display: flex; gap: 8px; }
     @media (max-width: 480px) {
       .form-inline.stack-mobile { flex-direction: column; }
     }
@@ -475,6 +467,7 @@
     .pill {
       display: inline-flex;
       align-items: center;
+      gap: 5px;
       font-size: 12px;
       font-weight: 600;
       padding: 3px 10px;
@@ -492,27 +485,22 @@
       background-color: color-mix(in srgb, var(--primary) 13%, transparent);
       color: var(--primary);
     }
-
     .tint-majority {
       background-color: color-mix(in srgb, var(--majority) 14%, transparent);
       color: var(--majority);
     }
-
     .tint-minority {
       background-color: color-mix(in srgb, var(--minority) 15%, transparent);
       color: var(--minority);
     }
-
     .tint-success {
       background-color: color-mix(in srgb, var(--success) 14%, transparent);
       color: var(--success);
     }
-
     .tint-warning {
       background-color: color-mix(in srgb, var(--warning) 15%, transparent);
       color: var(--warning);
     }
-
     .tint-error {
       background-color: color-mix(in srgb, var(--error) 14%, transparent);
       color: var(--error);
@@ -525,6 +513,18 @@
       line-height: 1.45;
     }
 
+    /* Status dot */
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .dot-online { background-color: var(--success); }
+    .dot-warn { background-color: var(--warning); }
+    .dot-off { background-color: var(--muted); opacity: 0.45; }
+
     /* Avatar */
     .avatar {
       border-radius: 999px;
@@ -534,6 +534,17 @@
       font-weight: 700;
       flex-shrink: 0;
       user-select: none;
+    }
+
+    /* Room code hero */
+    .room-code-display {
+      font-family: var(--font-mono);
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      line-height: 1.1;
+      color: var(--fg);
+      user-select: all;
     }
 
     /* Split bar */
@@ -546,63 +557,24 @@
       gap: 2px;
       background-color: var(--subtle);
     }
+    .split-seg { height: 100%; transition: width 200ms ease; }
 
-    .split-seg {
-      height: 100%;
-      transition: width 200ms ease;
-    }
-
-    /* Segmented toggle */
-    .segmented {
-      display: inline-flex;
-      padding: 3px;
-      border-radius: 10px;
-      background-color: var(--subtle);
-      border: 1px solid var(--border-soft);
-    }
-
-    .segmented button {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 6px 12px;
-      border-radius: 7px;
-      cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease;
-    }
-
-    .segmented button.active {
-      background-color: var(--card);
-      color: var(--fg);
-      box-shadow: var(--shadow-sm);
-    }
-
-    /* Divider */
-    .divider {
-      border: 0;
-      border-top: 1px solid var(--border-soft);
-      margin: 0;
-    }
-
-    /* Secret Word Hero */
+    /* Secret Word */
     .secret-word-box {
       padding: 28px 18px;
-      margin: 20px 0;
       text-align: center;
     }
-
     .secret-word-text {
-      margin: 6px 0 0;
-      font-size: 32px;
+      margin: 8px 0 0;
+      font-size: 34px;
       font-weight: 800;
       letter-spacing: -0.02em;
       line-height: 1.15;
       word-break: break-word;
       animation: wordReveal 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
     }
+
+    .divider { border: 0; border-top: 1px solid var(--border-soft); margin: 0; }
 
     /* Modal */
     .modal-backdrop {
@@ -624,15 +596,11 @@
       animation: phaseEnter 180ms ease both;
     }
 
-    /* Animations */
     @keyframes phaseEnter {
       from { opacity: 0; transform: translateY(6px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
-    .phase-enter {
-      animation: phaseEnter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    }
+    .phase-enter { animation: phaseEnter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
     @keyframes wordReveal {
       from { opacity: 0; transform: scale(0.95); }
@@ -651,11 +619,12 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">OW</div>
         <div style="min-width: 0;">
-          <div class="brand-title-row">
+          <div class="row-wrap" style="gap: 8px;">
             <h1 class="brand-title">Oddword</h1>
-            <span id="round-badge" class="pill pill-subtle tabular hidden">Round 1</span>
+            <span id="role-badge" class="pill hidden"></span>
+            <span id="room-header-badge" class="pill pill-subtle mono hidden"></span>
           </div>
-          <p class="brand-sub truncate">Majority vs. Minority Word Deduction</p>
+          <p id="header-sub" class="brand-sub truncate">Majority vs. Minority Word Deduction</p>
         </div>
       </div>
 
@@ -664,13 +633,13 @@
           <span>Scores</span>
           <span id="score-rounds-count" class="tabular" style="opacity: 0.75;"></span>
         </button>
-        <button id="btn-rules" type="button" class="btn btn-ghost btn-sm">How to play</button>
+        <button id="btn-rules" type="button" class="btn btn-ghost btn-sm">Rules</button>
         <button id="btn-theme" type="button" class="btn btn-ghost btn-sm" aria-label="Toggle color theme">Theme</button>
-        <button id="btn-reset" type="button" class="btn btn-ghost btn-sm hidden">Restart</button>
+        <button id="btn-leave" type="button" class="btn btn-ghost btn-sm hidden">Leave</button>
       </div>
     </header>
 
-    <nav aria-label="Game phases" class="stepper">
+    <nav id="stepper-nav" aria-label="Game phases" class="stepper hidden">
       <ol id="stepper-list" class="stepper-list"></ol>
     </nav>
 
@@ -690,6 +659,9 @@
   <script>
     (() => {
       'use strict';
+
+      const PEER_PREFIX = 'oddword-v2-room-';
+      const ROOM_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
       const WORD_PAIRS = [
         ['Coffee', 'Tea'],
@@ -720,7 +692,6 @@
         ['Lemonade', 'Iced Tea']
       ];
 
-      const SAMPLE_PLAYERS = ['Maya', 'Liam', 'Priya', 'Mateo', 'Chloe', 'Noah'];
       const AVATAR_VARS = [
         'var(--avatar-0)',
         'var(--avatar-1)',
@@ -732,18 +703,40 @@
 
       const PHASES = [
         { id: 'lobby', label: '1. Lobby' },
-        { id: 'setup', label: '2. GM Setup' },
-        { id: 'deal', label: '3. Secret Words' },
-        { id: 'clues', label: '4. Clues' },
-        { id: 'vote', label: '5. Vote' },
-        { id: 'results', label: '6. Results' }
+        { id: 'deal', label: '2. Secret Word' },
+        { id: 'clues', label: '3. Clues' },
+        { id: 'vote', label: '4. Vote' },
+        { id: 'results', label: '5. Results' }
       ];
 
-      const state = {
-        phase: 'lobby',
+      const ICE_CONFIG = {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' }
+        ]
+      };
+
+      // --- Shared App Shell State ---
+      const app = {
+        mode: 'landing', // 'landing' | 'gm' | 'player-join' | 'player'
+        inviteRoomCode: '',
+        copyFeedback: ''
+      };
+
+      // --- Game Master Authoritative State ---
+      const gm = {
+        roomCode: '',
+        hostStatus: 'idle', // 'idle' | 'connecting' | 'online' | 'local-only' | 'error'
+        hostError: '',
+        peer: null,
+        bc: null,
+        conns: new Map(), // playerId -> { type: 'peer'|'bc', conn, clientId }
+
+        phase: 'lobby', // 'lobby' | 'deal' | 'clues' | 'vote' | 'tiebreak' | 'results'
         roundNumber: 1,
         completedRounds: 0,
-        players: [],
+        players: [], // { id, token, name, colorIdx, score, connected, ready }
         nextPlayerId: 1,
 
         minorityCount: 1,
@@ -752,24 +745,17 @@
         majorityWord: '',
         minorityWord: '',
         showWordsInSetup: false,
-        blindPairActive: false,
+        showSecretOverview: false,
         usedPairIndices: [],
 
-        assignments: {},
-        activeRevealPlayerId: null,
-        revealWordVisible: false,
-
+        assignments: {}, // playerId -> { group: 'majority'|'minority', word: string }
         clueOrder: [],
         clueRoundIndex: 1,
         clueTurnIndex: 0,
-        clues: [],
+        clues: [], // { round, playerId, text }
 
-        voteMode: 'private',
-        ballots: {},
-        activeVoterId: null,
-        voterCurtainOpen: false,
-        draftVoteSelection: [],
-        tiebreak: null,
+        ballots: {}, // voterId -> [targetId, ...]
+        tiebreak: null, // { lockedEliminated: [], tiedCandidates: [], slotsRemaining: number, tallies: {}, runoffBallots: {}, draftConsensus: [] }
 
         eliminatedIds: [],
         voteTallies: {},
@@ -778,8 +764,26 @@
         roundHistory: []
       };
 
-      // Theme toggle
-      const themeBtn = document.getElementById('btn-theme');
+      // --- Player Client State ---
+      const playerClient = {
+        roomCode: '',
+        name: '',
+        token: '',
+        clientId: '',
+        status: 'idle', // 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error'
+        error: '',
+        transport: null, // { type: 'peer'|'bc', send(msg), close() }
+        peer: null,
+        bc: null,
+        view: null, // sanitized state snapshot pushed by GM
+        wordVisible: false,
+        peekWordOpen: false,
+        clueDraft: '',
+        clueExactWarning: false,
+        voteSelection: []
+      };
+
+      // --- Theme ---
       function applyInitialTheme() {
         try {
           const saved = localStorage.getItem('oddword-theme');
@@ -797,16 +801,28 @@
         try { localStorage.setItem('oddword-theme', next); } catch (_) {}
       }
       applyInitialTheme();
-      themeBtn.addEventListener('click', toggleTheme);
+      document.getElementById('btn-theme').addEventListener('click', toggleTheme);
 
-      // Utilities
+      // --- Utilities ---
       function escapeHtml(str) {
-        return String(str)
+        return String(str ?? '')
           .replace(/&/g, '&amp;')
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
+      }
+
+      function randomRoomCode() {
+        let out = '';
+        for (let i = 0; i < 4; i++) {
+          out += ROOM_ALPHABET[Math.floor(Math.random() * ROOM_ALPHABET.length)];
+        }
+        return out;
+      }
+
+      function randomToken() {
+        return 'tok_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
       }
 
       function shuffle(arr) {
@@ -818,19 +834,15 @@
         return copy;
       }
 
-      function getPlayer(id) {
-        return state.players.find((p) => p.id === id);
-      }
-
       function getInitials(name) {
-        const parts = name.trim().split(/\s+/).filter(Boolean);
+        const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
         if (!parts.length) return '?';
         if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
         return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
       }
 
       function avatarBadge(player, sizePx = 32, fontPx = 12) {
-        const token = AVATAR_VARS[player.colorIdx % AVATAR_VARS.length];
+        const token = AVATAR_VARS[(player.colorIdx || 0) % AVATAR_VARS.length];
         return `<span class="avatar" style="width:${sizePx}px;height:${sizePx}px;font-size:${fontPx}px;background-color:color-mix(in srgb, ${token} 15%, transparent);color:${token};border:1px solid color-mix(in srgb, ${token} 30%, transparent);">${escapeHtml(getInitials(player.name))}</span>`;
       }
 
@@ -847,30 +859,54 @@
         return Math.min(maxAllowed, Math.max(minAllowed, base));
       }
 
-      function clampSetupCounts() {
-        const n = state.players.length;
+      function clampGmCounts() {
+        const n = gm.players.length;
         if (n < 3) return;
         const maxMin = maxMinorityForCount(n);
-        state.minorityCount = Math.min(maxMin, Math.max(1, state.minorityCount));
-        const minElim = state.minorityCount;
+        gm.minorityCount = Math.min(maxMin, Math.max(1, gm.minorityCount));
+        const minElim = gm.minorityCount;
         const maxElim = Math.max(minElim, n - 2);
-        if (!state.eliminateCustomized) {
-          state.eliminateCount = recommendedEliminations(n, state.minorityCount);
+        if (!gm.eliminateCustomized) {
+          gm.eliminateCount = recommendedEliminations(n, gm.minorityCount);
         } else {
-          state.eliminateCount = Math.min(maxElim, Math.max(minElim, state.eliminateCount));
+          gm.eliminateCount = Math.min(maxElim, Math.max(minElim, gm.eliminateCount));
         }
       }
 
       function drawWordPair() {
-        if (state.usedPairIndices.length >= WORD_PAIRS.length) state.usedPairIndices = [];
-        const available = WORD_PAIRS.map((_, i) => i).filter((i) => !state.usedPairIndices.includes(i));
+        if (gm.usedPairIndices.length >= WORD_PAIRS.length) gm.usedPairIndices = [];
+        const available = WORD_PAIRS.map((_, i) => i).filter((i) => !gm.usedPairIndices.includes(i));
         const pickIdx = available[Math.floor(Math.random() * available.length)];
-        state.usedPairIndices.push(pickIdx);
+        gm.usedPairIndices.push(pickIdx);
         const pair = WORD_PAIRS[pickIdx];
         return Math.random() < 0.5 ? [pair[0], pair[1]] : [pair[1], pair[0]];
       }
 
-      // Modal
+      function buildInviteUrl(code) {
+        const url = new URL(window.location.href);
+        url.search = '';
+        url.hash = '';
+        url.searchParams.set('room', code);
+        return url.toString();
+      }
+
+      async function copyText(text, label) {
+        try {
+          await navigator.clipboard.writeText(text);
+          app.copyFeedback = label;
+          render();
+          setTimeout(() => {
+            if (app.copyFeedback === label) {
+              app.copyFeedback = '';
+              render();
+            }
+          }, 1800);
+        } catch (_) {
+          window.prompt('Copy this:', text);
+        }
+      }
+
+      // --- Modal ---
       const modalBackdrop = document.getElementById('modal-backdrop');
       const modalTitle = document.getElementById('modal-title');
       const modalBody = document.getElementById('modal-body');
@@ -880,10 +916,7 @@
         modalBody.innerHTML = html;
         modalBackdrop.classList.remove('hidden');
       }
-
-      function closeModal() {
-        modalBackdrop.classList.add('hidden');
-      }
+      function closeModal() { modalBackdrop.classList.add('hidden'); }
 
       document.getElementById('modal-close').addEventListener('click', closeModal);
       modalBackdrop.addEventListener('click', (e) => { if (e.target === modalBackdrop) closeModal(); });
@@ -892,19 +925,21 @@
       document.getElementById('btn-rules').addEventListener('click', () => {
         openModal('How to Play Oddword', `
           <ol style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:10px;line-height:1.5;">
-            <li><strong>Join &amp; Split:</strong> Players enter their names. The Game Master sets the Majority and Minority group sizes and assigns a secret word to each group.</li>
-            <li><strong>Secret Deal:</strong> Players are randomly assigned and privately view their word without knowing which group they are in.</li>
-            <li><strong>Clue Round:</strong> Everyone shares a clue hinting at their word — specific enough for allies, subtle enough to keep outsiders guessing.</li>
-            <li><strong>Vote Out:</strong> After all clues are submitted, players vote to eliminate a set number of suspects (scaled to total players).</li>
-            <li><strong>Win Condition:</strong> If <strong>at least one minority player survives</strong>, the <strong>Minority wins</strong>. If every minority player is voted out, the <strong>Majority wins</strong>.</li>
+            <li><strong>Separate Screens:</strong> One person hosts as the <strong>Game Master</strong> and shares the room code or invite link. Everyone else joins as a <strong>Player</strong> on their own device.</li>
+            <li><strong>Secret Deal:</strong> The Game Master picks the Majority &amp; Minority group sizes and assigns one word to each group. Players are assigned randomly and see <em>only their word</em>—never which group they are in.</li>
+            <li><strong>Clue Round:</strong> Players take turns submitting a clue that signals their word to allies without giving it away to outsiders.</li>
+            <li><strong>Secret Vote:</strong> Everyone votes on their own device to eliminate a number of suspects (scaled to total players).</li>
+            <li><strong>Win Condition:</strong> If <strong>at least one minority player survives</strong> the vote, the <strong>Minority wins</strong>. If every minority player is eliminated, the <strong>Majority wins</strong>.</li>
           </ol>
         `);
       });
 
       document.getElementById('btn-scoreboard').addEventListener('click', () => {
-        const sorted = state.players.slice().sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+        const players = app.mode === 'gm' ? gm.players : (playerClient.view?.players || []);
+        const history = app.mode === 'gm' ? gm.roundHistory : (playerClient.view?.roundHistory || []);
+        const sorted = players.slice().sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
         const rows = sorted.map((p, idx) => `
-          <div class="row-between" style="padding:10px 0;${idx > 0 ? 'border-top:1px solid var(--border-soft);' : ''}">
+          <div class="row-between" style="padding:9px 0;${idx > 0 ? 'border-top:1px solid var(--border-soft);' : ''}">
             <div class="row">
               <span class="mono text-xs text-muted tabular" style="width:18px;">${idx + 1}.</span>
               ${avatarBadge(p, 28, 11)}
@@ -914,7 +949,7 @@
           </div>
         `).join('');
 
-        const historyRows = state.roundHistory.slice(-5).reverse().map((r) => `
+        const historyRows = history.slice(-5).reverse().map((r) => `
           <div class="row-between text-xs text-muted" style="padding:7px 0;border-top:1px solid var(--border-soft);">
             <span>R${r.round}: <strong style="color:var(--fg);">${escapeHtml(r.majorityWord)}</strong> vs <strong style="color:var(--fg);">${escapeHtml(r.minorityWord)}</strong></span>
             <span class="pill ${r.winner === 'minority' ? 'tint-minority' : 'tint-majority'}">${r.winner === 'minority' ? 'Minority' : 'Majority'}</span>
@@ -922,221 +957,925 @@
         `).join('');
 
         openModal('Session Scoreboard', `
-          <div style="margin-bottom:14px;">${rows || '<p class="text-xs text-muted">No players yet.</p>'}</div>
+          <div style="margin-bottom:14px;">${rows || '<p class="text-xs text-muted">No scores yet.</p>'}</div>
           ${historyRows ? `<div><p class="eyebrow" style="margin:0 0 6px;">Recent Rounds</p>${historyRows}</div>` : ''}
         `);
       });
 
-      document.getElementById('btn-reset').addEventListener('click', () => {
-        openModal('Return to Lobby?', `
-          <p class="text-muted" style="margin:0 0 16px;">This ends the current round in progress and returns to the player lobby. Session scores are preserved.</p>
+      document.getElementById('btn-leave').addEventListener('click', () => {
+        const msg = app.mode === 'gm'
+          ? 'Leaving will close this game room and disconnect all players.'
+          : 'You will leave the current game room and return to role selection.';
+        openModal('Leave Room?', `
+          <p class="text-muted" style="margin:0 0 16px;">${msg}</p>
           <div class="row-wrap" style="justify-content:flex-end;">
-            <button id="confirm-cancel" type="button" class="btn btn-secondary btn-sm">Cancel</button>
-            <button id="confirm-reset" type="button" class="btn btn-primary btn-sm">Go to Lobby</button>
+            <button id="leave-cancel" type="button" class="btn btn-secondary btn-sm">Stay</button>
+            <button id="leave-confirm" type="button" class="btn btn-primary btn-sm">Leave Room</button>
           </div>
         `);
-        document.getElementById('confirm-cancel').addEventListener('click', closeModal);
-        document.getElementById('confirm-reset').addEventListener('click', () => {
+        document.getElementById('leave-cancel').addEventListener('click', closeModal);
+        document.getElementById('leave-confirm').addEventListener('click', () => {
           closeModal();
-          resetRoundState();
-          state.phase = 'lobby';
+          if (app.mode === 'gm') clearGmSnapshot();
+          else clearPlayerSession();
+          teardownAll();
+          app.mode = 'landing';
           render();
         });
       });
 
-      // State helpers
-      function resetRoundState() {
-        state.assignments = {};
-        state.activeRevealPlayerId = null;
-        state.revealWordVisible = false;
-        state.clueOrder = [];
-        state.clueRoundIndex = 1;
-        state.clueTurnIndex = 0;
-        state.clues = [];
-        state.ballots = {};
-        state.activeVoterId = null;
-        state.voterCurtainOpen = false;
-        state.draftVoteSelection = [];
-        state.tiebreak = null;
-        state.eliminatedIds = [];
-        state.voteTallies = {};
-        state.winner = null;
-        state.survivingMinorityIds = [];
-      }
+      // ============================================================
+      // SESSION PERSISTENCE (localStorage)
+      // ============================================================
 
-      function addPlayer(rawName) {
-        const name = rawName.trim();
-        if (!name) return { ok: false, error: 'Please enter a player name.' };
-        if (name.length > 24) return { ok: false, error: 'Keep names under 24 characters.' };
-        if (state.players.length >= 12) return { ok: false, error: 'Maximum of 12 players per game.' };
-        if (state.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
-          return { ok: false, error: `"${name}" is already in the lobby.` };
-        }
-        state.players.push({
-          id: state.nextPlayerId++,
-          name,
-          colorIdx: (state.nextPlayerId - 2) % AVATAR_VARS.length,
-          score: 0
-        });
-        clampSetupCounts();
-        return { ok: true };
-      }
+      const GM_STORAGE_KEY = 'oddword-gm-session-v1';
+      const PLAYER_STORAGE_KEY = 'oddword-player-session-v1';
+      const SESSION_MAX_AGE_MS = 6 * 60 * 60 * 1000; // 6 hours
 
-      function removePlayer(id) {
-        state.players = state.players.filter((p) => p.id !== id);
-        clampSetupCounts();
-      }
-
-      function quickFillPlayers() {
-        state.players = [];
-        state.nextPlayerId = 1;
-        SAMPLE_PLAYERS.forEach((n) => addPlayer(n));
-        state.eliminateCustomized = false;
-        state.minorityCount = 2;
-        clampSetupCounts();
-      }
-
-      function dealRound() {
-        const majWord = state.majorityWord.trim();
-        const minWord = state.minorityWord.trim();
-        if (!majWord || !minWord) return { ok: false, error: 'Enter both a Majority word and a Minority word.' };
-        if (majWord.toLowerCase() === minWord.toLowerCase()) {
-          return { ok: false, error: 'Majority and Minority words must be different.' };
-        }
-        resetRoundState();
-        const shuffledIds = shuffle(state.players.map((p) => p.id));
-        const minoritySet = new Set(shuffledIds.slice(0, state.minorityCount));
-        state.players.forEach((p) => {
-          const isMin = minoritySet.has(p.id);
-          state.assignments[p.id] = {
-            group: isMin ? 'minority' : 'majority',
-            word: isMin ? minWord : majWord,
-            viewed: false
+      function saveGmSnapshot() {
+        if (app.mode !== 'gm' || !gm.roomCode) return;
+        try {
+          const snap = {
+            savedAt: Date.now(),
+            roomCode: gm.roomCode,
+            phase: gm.phase,
+            roundNumber: gm.roundNumber,
+            completedRounds: gm.completedRounds,
+            players: gm.players.map((p) => ({ ...p, connected: false })),
+            nextPlayerId: gm.nextPlayerId,
+            minorityCount: gm.minorityCount,
+            eliminateCount: gm.eliminateCount,
+            eliminateCustomized: gm.eliminateCustomized,
+            majorityWord: gm.majorityWord,
+            minorityWord: gm.minorityWord,
+            assignments: gm.assignments,
+            clueOrder: gm.clueOrder,
+            clueRoundIndex: gm.clueRoundIndex,
+            clueTurnIndex: gm.clueTurnIndex,
+            clues: gm.clues,
+            ballots: gm.ballots,
+            tiebreak: gm.tiebreak,
+            eliminatedIds: gm.eliminatedIds,
+            voteTallies: gm.voteTallies,
+            winner: gm.winner,
+            survivingMinorityIds: gm.survivingMinorityIds,
+            roundHistory: gm.roundHistory
           };
-        });
-        state.clueOrder = shuffle(state.players.map((p) => p.id));
-        state.phase = 'deal';
-        return { ok: true };
+          localStorage.setItem(GM_STORAGE_KEY, JSON.stringify(snap));
+        } catch (_) {}
       }
 
-      function beginVoting() {
-        state.ballots = {};
-        state.draftVoteSelection = [];
-        state.tiebreak = null;
-        state.activeVoterId = state.players[0]?.id ?? null;
-        state.voterCurtainOpen = false;
-        state.phase = 'vote';
-        render();
+      function loadGmSnapshot() {
+        try {
+          const raw = localStorage.getItem(GM_STORAGE_KEY);
+          if (!raw) return null;
+          const snap = JSON.parse(raw);
+          if (!snap || !snap.roomCode || (Date.now() - (snap.savedAt || 0)) > SESSION_MAX_AGE_MS) {
+            localStorage.removeItem(GM_STORAGE_KEY);
+            return null;
+          }
+          return snap;
+        } catch (_) {
+          return null;
+        }
       }
 
-      function tallyPrivateBallots() {
-        const tallies = {};
-        state.players.forEach((p) => { tallies[p.id] = 0; });
-        Object.values(state.ballots).forEach((picks) => {
-          picks.forEach((targetId) => {
-            if (tallies[targetId] !== undefined) tallies[targetId] += 1;
+      function clearGmSnapshot() {
+        try { localStorage.removeItem(GM_STORAGE_KEY); } catch (_) {}
+      }
+
+      function savePlayerSession() {
+        if (!playerClient.roomCode || !playerClient.name) return;
+        try {
+          localStorage.setItem(PLAYER_STORAGE_KEY, JSON.stringify({
+            savedAt: Date.now(),
+            roomCode: playerClient.roomCode,
+            name: playerClient.name,
+            token: playerClient.token
+          }));
+        } catch (_) {}
+      }
+
+      function loadPlayerSession() {
+        try {
+          const raw = localStorage.getItem(PLAYER_STORAGE_KEY);
+          if (!raw) return null;
+          const snap = JSON.parse(raw);
+          if (!snap || !snap.roomCode || !snap.name || (Date.now() - (snap.savedAt || 0)) > SESSION_MAX_AGE_MS) {
+            localStorage.removeItem(PLAYER_STORAGE_KEY);
+            return null;
+          }
+          return snap;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function clearPlayerSession() {
+        try { localStorage.removeItem(PLAYER_STORAGE_KEY); } catch (_) {}
+      }
+
+      // ============================================================
+      // GAME MASTER ENGINE (Authoritative Host)
+      // ============================================================
+
+      function teardownGm() {
+        try {
+          gm.conns.forEach((entry) => {
+            if (entry.type === 'peer') entry.conn.close();
           });
+        } catch (_) {}
+        gm.conns.clear();
+        if (gm.peer) {
+          try { gm.peer.destroy(); } catch (_) {}
+          gm.peer = null;
+        }
+        if (gm.bc) {
+          try { gm.bc.close(); } catch (_) {}
+          gm.bc = null;
+        }
+        gm.hostStatus = 'idle';
+        gm.hostError = '';
+      }
+
+      function teardownPlayer() {
+        if (playerClient.transport) {
+          try { playerClient.transport.close(); } catch (_) {}
+          playerClient.transport = null;
+        }
+        if (playerClient.peer) {
+          try { playerClient.peer.destroy(); } catch (_) {}
+          playerClient.peer = null;
+        }
+        if (playerClient.bc) {
+          try { playerClient.bc.close(); } catch (_) {}
+          playerClient.bc = null;
+        }
+        playerClient.status = 'idle';
+        playerClient.error = '';
+        playerClient.view = null;
+        playerClient.voteSelection = [];
+        playerClient.wordVisible = false;
+        playerClient.peekWordOpen = false;
+      }
+
+      function teardownAll() {
+        teardownGm();
+        teardownPlayer();
+      }
+
+      function startHostingRoom(restoredSnapshot = null) {
+        teardownAll();
+        if (restoredSnapshot) {
+          gm.roomCode = restoredSnapshot.roomCode;
+          gm.phase = restoredSnapshot.phase || 'lobby';
+          gm.roundNumber = restoredSnapshot.roundNumber || 1;
+          gm.completedRounds = restoredSnapshot.completedRounds || 0;
+          gm.players = (restoredSnapshot.players || []).map((p) => ({ ...p, connected: false }));
+          gm.nextPlayerId = restoredSnapshot.nextPlayerId || (gm.players.length + 1);
+          gm.minorityCount = restoredSnapshot.minorityCount || 1;
+          gm.eliminateCount = restoredSnapshot.eliminateCount || 1;
+          gm.eliminateCustomized = Boolean(restoredSnapshot.eliminateCustomized);
+          gm.majorityWord = restoredSnapshot.majorityWord || '';
+          gm.minorityWord = restoredSnapshot.minorityWord || '';
+          gm.showWordsInSetup = false;
+          gm.showSecretOverview = false;
+          gm.assignments = restoredSnapshot.assignments || {};
+          gm.clueOrder = restoredSnapshot.clueOrder || [];
+          gm.clueRoundIndex = restoredSnapshot.clueRoundIndex || 1;
+          gm.clueTurnIndex = restoredSnapshot.clueTurnIndex || 0;
+          gm.clues = restoredSnapshot.clues || [];
+          gm.ballots = restoredSnapshot.ballots || {};
+          gm.tiebreak = restoredSnapshot.tiebreak || null;
+          gm.eliminatedIds = restoredSnapshot.eliminatedIds || [];
+          gm.voteTallies = restoredSnapshot.voteTallies || {};
+          gm.winner = restoredSnapshot.winner || null;
+          gm.survivingMinorityIds = restoredSnapshot.survivingMinorityIds || [];
+          gm.roundHistory = restoredSnapshot.roundHistory || [];
+        } else {
+          gm.roomCode = randomRoomCode();
+          gm.phase = 'lobby';
+          gm.roundNumber = 1;
+          gm.completedRounds = 0;
+          gm.players = [];
+          gm.nextPlayerId = 1;
+          gm.minorityCount = 1;
+          gm.eliminateCount = 1;
+          gm.eliminateCustomized = false;
+          gm.majorityWord = '';
+          gm.minorityWord = '';
+          gm.showWordsInSetup = false;
+          gm.showSecretOverview = false;
+          gm.assignments = {};
+          gm.clueOrder = [];
+          gm.clueRoundIndex = 1;
+          gm.clueTurnIndex = 0;
+          gm.clues = [];
+          gm.ballots = {};
+          gm.tiebreak = null;
+          gm.eliminatedIds = [];
+          gm.voteTallies = {};
+          gm.winner = null;
+          gm.survivingMinorityIds = [];
+          gm.roundHistory = [];
+        }
+        gm.hostStatus = 'connecting';
+        gm.hostError = '';
+
+        app.mode = 'gm';
+        saveGmSnapshot();
+        render();
+
+        // Always open BroadcastChannel for instant same-browser multi-tab support
+        if (typeof BroadcastChannel !== 'undefined') {
+          gm.bc = new BroadcastChannel('oddword-local-' + gm.roomCode);
+          gm.bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg || msg.to !== 'gm') return;
+            if (msg.type === 'ping-host') {
+              gm.bc.postMessage({ to: msg.from, type: 'pong-host', roomCode: gm.roomCode });
+              return;
+            }
+            handleGmIncomingMessage(msg, {
+              type: 'bc',
+              clientId: msg.from,
+              send: (payload) => gm.bc && gm.bc.postMessage({ ...payload, to: msg.from })
+            });
+          };
+        }
+
+        // Open PeerJS WebRTC host for cross-device internet play
+        if (typeof window.Peer !== 'undefined') {
+          try {
+            const peer = new window.Peer(PEER_PREFIX + gm.roomCode, { config: ICE_CONFIG });
+            gm.peer = peer;
+
+            peer.on('open', () => {
+              gm.hostStatus = 'online';
+              gm.hostError = '';
+              render();
+            });
+
+            peer.on('connection', (conn) => {
+              conn.on('data', (msg) => {
+                handleGmIncomingMessage(msg, {
+                  type: 'peer',
+                  conn,
+                  clientId: conn.peer,
+                  send: (payload) => {
+                    if (conn.open) conn.send(payload);
+                  }
+                });
+              });
+
+              conn.on('close', () => {
+                gm.players.forEach((p) => {
+                  const entry = gm.conns.get(p.id);
+                  if (entry && entry.type === 'peer' && entry.conn === conn) {
+                    p.connected = false;
+                    gm.conns.delete(p.id);
+                  }
+                });
+                broadcastStates();
+                render();
+              });
+            });
+
+            peer.on('error', (err) => {
+              if (err && err.type === 'unavailable-id') {
+                // Collision on room code — retry with fresh code
+                startHostingRoom();
+                return;
+              }
+              gm.hostStatus = 'local-only';
+              gm.hostError = 'Cloud relay unavailable — local browser-tab mode is still active.';
+              render();
+            });
+          } catch (_) {
+            gm.hostStatus = 'local-only';
+            render();
+          }
+        } else {
+          gm.hostStatus = 'local-only';
+          render();
+        }
+      }
+
+      function gmGetPlayer(id) {
+        return gm.players.find((p) => p.id === id);
+      }
+
+      function buildSanitizedPlayerView(playerId) {
+        const isResults = gm.phase === 'results';
+        const myAssign = gm.assignments[playerId] || null;
+        const activeBallotMap = gm.phase === 'tiebreak' && gm.tiebreak ? gm.tiebreak.runoffBallots : gm.ballots;
+
+        const playersPublic = gm.players.map((p) => {
+          const base = {
+            id: p.id,
+            name: p.name,
+            colorIdx: p.colorIdx,
+            score: p.score,
+            connected: p.connected,
+            ready: p.ready,
+            hasVoted: Boolean(activeBallotMap[p.id])
+          };
+          if (isResults && gm.assignments[p.id]) {
+            base.group = gm.assignments[p.id].group;
+            base.eliminated = gm.eliminatedIds.includes(p.id);
+            base.votes = gm.voteTallies[p.id] ?? 0;
+          }
+          return base;
         });
 
-        const sorted = state.players
-          .map((p) => ({ id: p.id, votes: tallies[p.id] }))
-          .sort((a, b) => b.votes - a.votes);
+        const payload = {
+          roomCode: gm.roomCode,
+          phase: gm.phase,
+          roundNumber: gm.roundNumber,
+          completedRounds: gm.completedRounds,
+          yourPlayerId: playerId,
+          // CRITICAL: Never send group to player until results!
+          yourWord: myAssign ? myAssign.word : null,
+          yourGroup: isResults && myAssign ? myAssign.group : null,
+          players: playersPublic,
+          minorityCount: gm.minorityCount,
+          eliminateCount: gm.eliminateCount,
+          clueOrder: gm.clueOrder,
+          clueRoundIndex: gm.clueRoundIndex,
+          clueTurnIndex: gm.clueTurnIndex,
+          clues: gm.clues,
+          votedCount: Object.keys(activeBallotMap).length,
+          youHaveVoted: Boolean(activeBallotMap[playerId]),
+          roundHistory: gm.roundHistory
+        };
 
-        const k = state.eliminateCount;
-        const cutoffVotes = sorted[k - 1].votes;
-        const nextVotes = sorted[k] ? sorted[k].votes : -1;
-
-        if (cutoffVotes === nextVotes) {
-          const lockedEliminated = sorted.filter((x) => x.votes > cutoffVotes).map((x) => x.id);
-          const tiedCandidates = sorted.filter((x) => x.votes === cutoffVotes).map((x) => x.id);
-          state.tiebreak = {
-            lockedEliminated,
-            tiedCandidates,
-            slotsRemaining: k - lockedEliminated.length,
-            tallies
+        if (gm.phase === 'tiebreak' && gm.tiebreak) {
+          payload.tiebreak = {
+            lockedEliminated: gm.tiebreak.lockedEliminated,
+            tiedCandidates: gm.tiebreak.tiedCandidates,
+            slotsRemaining: gm.tiebreak.slotsRemaining,
+            tallies: gm.tiebreak.tallies
           };
-          state.draftVoteSelection = [];
+        }
+
+        if (isResults) {
+          payload.results = {
+            winner: gm.winner,
+            majorityWord: gm.majorityWord.trim(),
+            minorityWord: gm.minorityWord.trim(),
+            eliminatedIds: gm.eliminatedIds,
+            survivingMinorityIds: gm.survivingMinorityIds
+          };
+        }
+
+        return payload;
+      }
+
+      function sendPlayerState(playerId) {
+        const entry = gm.conns.get(playerId);
+        if (!entry) return;
+        try {
+          entry.send({ type: 'state', view: buildSanitizedPlayerView(playerId) });
+        } catch (_) {}
+      }
+
+      function broadcastStates() {
+        saveGmSnapshot();
+        gm.players.forEach((p) => sendPlayerState(p.id));
+      }
+
+      function handleGmIncomingMessage(msg, transport) {
+        if (!msg || !msg.type) return;
+
+        if (msg.type === 'join') {
+          const rawName = String(msg.name || '').trim();
+          const token = String(msg.token || '');
+
+          if (!rawName) {
+            transport.send({ type: 'join-error', error: 'Please enter your name.' });
+            return;
+          }
+          if (rawName.length > 24) {
+            transport.send({ type: 'join-error', error: 'Keep names under 24 characters.' });
+            return;
+          }
+
+          // Reconnect existing player by token OR by matching name if disconnected
+          let existing = gm.players.find((p) => p.token && token && p.token === token);
+          if (!existing) {
+            const byName = gm.players.find((p) => p.name.toLowerCase() === rawName.toLowerCase());
+            if (byName) {
+              if (!byName.connected) {
+                existing = byName;
+                existing.token = token || existing.token;
+              } else {
+                transport.send({ type: 'join-error', error: `"${rawName}" is already taken in this room.` });
+                return;
+              }
+            }
+          }
+
+          if (existing) {
+            existing.connected = true;
+            gm.conns.set(existing.id, transport);
+            transport.send({ type: 'joined', playerId: existing.id, token: existing.token });
+            broadcastStates();
+            render();
+            return;
+          }
+
+          if (gm.phase !== 'lobby') {
+            transport.send({ type: 'join-error', error: 'This round is already in progress. Wait for the next round to join.' });
+            return;
+          }
+          if (gm.players.length >= 12) {
+            transport.send({ type: 'join-error', error: 'Room is full (max 12 players).' });
+            return;
+          }
+
+          const newPlayer = {
+            id: gm.nextPlayerId++,
+            token: token || randomToken(),
+            name: rawName,
+            colorIdx: (gm.nextPlayerId - 2) % AVATAR_VARS.length,
+            score: 0,
+            connected: true,
+            ready: false
+          };
+          gm.players.push(newPlayer);
+          gm.conns.set(newPlayer.id, transport);
+          clampGmCounts();
+
+          transport.send({ type: 'joined', playerId: newPlayer.id, token: newPlayer.token });
+          broadcastStates();
           render();
           return;
         }
 
-        finalizeRound(sorted.slice(0, k).map((x) => x.id), tallies);
+        const player = gmGetPlayer(msg.playerId);
+        if (!player || (msg.token && player.token !== msg.token)) return;
+        player.connected = true;
+        gm.conns.set(player.id, transport);
+
+        if (msg.type === 'ready' && gm.phase === 'deal') {
+          player.ready = true;
+          broadcastStates();
+          render();
+          return;
+        }
+
+        if (msg.type === 'submit-clue' && gm.phase === 'clues') {
+          const activeId = gm.clueOrder[gm.clueTurnIndex];
+          if (activeId !== player.id) return;
+          const text = String(msg.text || '').trim().slice(0, 60);
+          if (!text) return;
+          gm.clues.push({ round: gm.clueRoundIndex, playerId: player.id, text });
+          gm.clueTurnIndex += 1;
+          broadcastStates();
+          render();
+          return;
+        }
+
+        if (msg.type === 'cast-vote' && gm.phase === 'vote') {
+          const picks = Array.isArray(msg.targets) ? msg.targets.map(Number) : [];
+          const validUnique = [...new Set(picks)].filter((id) => id !== player.id && gmGetPlayer(id));
+          if (validUnique.length !== gm.eliminateCount) return;
+          gm.ballots[player.id] = validUnique;
+          broadcastStates();
+          render();
+          return;
+        }
+
+        if (msg.type === 'cast-runoff' && gm.phase === 'tiebreak' && gm.tiebreak) {
+          const picks = Array.isArray(msg.targets) ? msg.targets.map(Number) : [];
+          const allowedSet = new Set(gm.tiebreak.tiedCandidates);
+          const validUnique = [...new Set(picks)].filter((id) => allowedSet.has(id));
+          if (validUnique.length !== gm.tiebreak.slotsRemaining) return;
+          gm.tiebreak.runoffBallots[player.id] = validUnique;
+          broadcastStates();
+          render();
+          return;
+        }
+
+        if (msg.type === 'leave') {
+          player.connected = false;
+          gm.conns.delete(player.id);
+          if (gm.phase === 'lobby') {
+            gm.players = gm.players.filter((p) => p.id !== player.id);
+            clampGmCounts();
+          }
+          broadcastStates();
+          render();
+        }
       }
 
-      function finalizeRound(eliminatedIds, tallies = {}) {
-        state.eliminatedIds = eliminatedIds;
-        state.voteTallies = tallies;
-        const eliminatedSet = new Set(eliminatedIds);
-        const minorityPlayers = state.players.filter((p) => state.assignments[p.id].group === 'minority');
-        const survivingMinority = minorityPlayers.filter((p) => !eliminatedSet.has(p.id));
-
-        state.survivingMinorityIds = survivingMinority.map((p) => p.id);
-        state.winner = survivingMinority.length >= 1 ? 'minority' : 'majority';
-
-        state.players.forEach((p) => {
-          if (state.assignments[p.id].group === state.winner) p.score += 1;
-        });
-
-        state.completedRounds += 1;
-        state.roundHistory.push({
-          round: state.roundNumber,
-          majorityWord: state.majorityWord.trim(),
-          minorityWord: state.minorityWord.trim(),
-          winner: state.winner
-        });
-
-        state.tiebreak = null;
-        state.phase = 'results';
+      function gmKickPlayer(playerId) {
+        const entry = gm.conns.get(playerId);
+        if (entry) {
+          try {
+            entry.send({ type: 'kicked', reason: 'Removed from the room by the Game Master.' });
+            if (entry.type === 'peer') entry.conn.close();
+          } catch (_) {}
+          gm.conns.delete(playerId);
+        }
+        gm.players = gm.players.filter((p) => p.id !== playerId);
+        clampGmCounts();
+        broadcastStates();
         render();
       }
 
-      function renderHeaderAndStepper() {
-        const roundBadge = document.getElementById('round-badge');
-        const scoreBtn = document.getElementById('btn-scoreboard');
-        const scoreCount = document.getElementById('score-rounds-count');
-        const resetBtn = document.getElementById('btn-reset');
-
-        if (state.phase !== 'lobby') {
-          roundBadge.textContent = `Round ${state.roundNumber}`;
-          roundBadge.classList.remove('hidden');
-          resetBtn.classList.remove('hidden');
-        } else {
-          roundBadge.classList.add('hidden');
-          resetBtn.classList.add('hidden');
+      function gmDealWords() {
+        const maj = gm.majorityWord.trim();
+        const min = gm.minorityWord.trim();
+        if (gm.players.length < 3) return { ok: false, error: 'Wait for at least 3 players to join.' };
+        if (!maj || !min) return { ok: false, error: 'Enter both a Majority word and a Minority word.' };
+        if (maj.toLowerCase() === min.toLowerCase()) {
+          return { ok: false, error: 'Majority and Minority words must be different.' };
         }
 
-        if (state.completedRounds > 0) {
-          scoreBtn.classList.remove('hidden');
-          scoreCount.textContent = `(${state.completedRounds}R)`;
-        } else {
-          scoreBtn.classList.add('hidden');
-        }
+        clampGmCounts();
+        gm.assignments = {};
+        gm.clues = [];
+        gm.clueRoundIndex = 1;
+        gm.clueTurnIndex = 0;
+        gm.ballots = {};
+        gm.tiebreak = null;
+        gm.eliminatedIds = [];
+        gm.voteTallies = {};
+        gm.winner = null;
+        gm.survivingMinorityIds = [];
+        gm.showSecretOverview = false;
 
-        const currentIdx = PHASES.findIndex((p) => p.id === state.phase);
-        document.getElementById('stepper-list').innerHTML = PHASES.map((step, idx) => {
-          const cls = idx === currentIdx ? 'step-pill current' : idx < currentIdx ? 'step-pill past' : 'step-pill';
-          const sep = idx < PHASES.length - 1 ? '<span class="stepper-sep" aria-hidden="true">/</span>' : '';
-          return `<li style="display:inline-flex;align-items:center;gap:6px;"><span class="${cls}" ${idx === currentIdx ? 'aria-current="step"' : ''}>${step.label}</span>${sep}</li>`;
-        }).join('');
+        const shuffledIds = shuffle(gm.players.map((p) => p.id));
+        const minoritySet = new Set(shuffledIds.slice(0, gm.minorityCount));
+
+        gm.players.forEach((p) => {
+          p.ready = false;
+          const isMin = minoritySet.has(p.id);
+          gm.assignments[p.id] = {
+            group: isMin ? 'minority' : 'majority',
+            word: isMin ? min : maj
+          };
+        });
+
+        gm.clueOrder = shuffle(gm.players.map((p) => p.id));
+        gm.phase = 'deal';
+        broadcastStates();
+        render();
+        return { ok: true };
       }
 
-      function renderClueBoardHtml(compact = false) {
-        if (state.clues.length === 0) {
-          return `<div class="subtle-box" style="padding:18px;text-align:center;"><p class="text-xs text-muted" style="margin:0;">Clues will appear here as players submit them.</p></div>`;
+      function gmTallyBallots(isRunoff = false) {
+        if (!isRunoff) {
+          const tallies = {};
+          gm.players.forEach((p) => { tallies[p.id] = 0; });
+          Object.values(gm.ballots).forEach((picks) => {
+            picks.forEach((tid) => {
+              if (tallies[tid] !== undefined) tallies[tid] += 1;
+            });
+          });
+
+          const sorted = gm.players
+            .map((p) => ({ id: p.id, votes: tallies[p.id] }))
+            .sort((a, b) => b.votes - a.votes);
+
+          const k = gm.eliminateCount;
+          const cutoff = sorted[k - 1].votes;
+          const next = sorted[k] ? sorted[k].votes : -1;
+
+          if (cutoff === next) {
+            const lockedEliminated = sorted.filter((x) => x.votes > cutoff).map((x) => x.id);
+            const tiedCandidates = sorted.filter((x) => x.votes === cutoff).map((x) => x.id);
+            gm.tiebreak = {
+              lockedEliminated,
+              tiedCandidates,
+              slotsRemaining: k - lockedEliminated.length,
+              tallies,
+              runoffBallots: {},
+              draftConsensus: []
+            };
+            gm.phase = 'tiebreak';
+            broadcastStates();
+            render();
+            return;
+          }
+
+          gmFinalizeRound(sorted.slice(0, k).map((x) => x.id), tallies);
+          return;
         }
-        const cluesByPlayer = {};
-        state.clues.forEach((c) => {
-          if (!cluesByPlayer[c.playerId]) cluesByPlayer[c.playerId] = [];
-          cluesByPlayer[c.playerId].push(c);
+
+        // Tally runoff ballots among tiedCandidates
+        const tb = gm.tiebreak;
+        const rTallies = {};
+        tb.tiedCandidates.forEach((id) => { rTallies[id] = 0; });
+        Object.values(tb.runoffBallots).forEach((picks) => {
+          picks.forEach((tid) => {
+            if (rTallies[tid] !== undefined) rTallies[tid] += 1;
+          });
         });
-        const items = state.clueOrder.map((pid) => {
-          const player = getPlayer(pid);
-          const pClues = cluesByPlayer[pid] || [];
+
+        const sorted = tb.tiedCandidates
+          .map((id) => ({ id, votes: rTallies[id] }))
+          .sort((a, b) => b.votes - a.votes);
+
+        const r = tb.slotsRemaining;
+        const cutoff = sorted[r - 1].votes;
+        const next = sorted[r] ? sorted[r].votes : -1;
+
+        if (cutoff === next) {
+          // Still tied — narrow candidates and reset runoff ballots (or GM can resolve by consensus)
+          const newlyLocked = sorted.filter((x) => x.votes > cutoff).map((x) => x.id);
+          tb.lockedEliminated = [...tb.lockedEliminated, ...newlyLocked];
+          tb.tiedCandidates = sorted.filter((x) => x.votes === cutoff).map((x) => x.id);
+          tb.slotsRemaining = gm.eliminateCount - tb.lockedEliminated.length;
+          tb.runoffBallots = {};
+          tb.draftConsensus = [];
+          broadcastStates();
+          render();
+          return;
+        }
+
+        const runoffEliminated = sorted.slice(0, r).map((x) => x.id);
+        gmFinalizeRound([...tb.lockedEliminated, ...runoffEliminated], tb.tallies);
+      }
+
+      function gmFinalizeRound(eliminatedIds, tallies) {
+        gm.eliminatedIds = eliminatedIds;
+        gm.voteTallies = tallies;
+        const elimSet = new Set(eliminatedIds);
+        const minorityPlayers = gm.players.filter((p) => gm.assignments[p.id]?.group === 'minority');
+        const survivingMinority = minorityPlayers.filter((p) => !elimSet.has(p.id));
+
+        gm.survivingMinorityIds = survivingMinority.map((p) => p.id);
+        gm.winner = survivingMinority.length >= 1 ? 'minority' : 'majority';
+
+        gm.players.forEach((p) => {
+          if (gm.assignments[p.id]?.group === gm.winner) p.score += 1;
+        });
+
+        gm.completedRounds += 1;
+        gm.roundHistory.push({
+          round: gm.roundNumber,
+          majorityWord: gm.majorityWord.trim(),
+          minorityWord: gm.minorityWord.trim(),
+          winner: gm.winner
+        });
+
+        gm.tiebreak = null;
+        gm.phase = 'results';
+        broadcastStates();
+        render();
+      }
+
+      function gmPrepareNextRound() {
+        gm.roundNumber += 1;
+        gm.phase = 'lobby';
+        gm.majorityWord = '';
+        gm.minorityWord = '';
+        gm.showWordsInSetup = false;
+        gm.showSecretOverview = false;
+        gm.assignments = {};
+        gm.clues = [];
+        gm.clueOrder = [];
+        gm.clueRoundIndex = 1;
+        gm.clueTurnIndex = 0;
+        gm.ballots = {};
+        gm.tiebreak = null;
+        gm.eliminatedIds = [];
+        gm.voteTallies = {};
+        gm.winner = null;
+        gm.survivingMinorityIds = [];
+        gm.players.forEach((p) => { p.ready = false; });
+        clampGmCounts();
+        broadcastStates();
+        render();
+      }
+
+      // ============================================================
+      // PLAYER CLIENT ENGINE
+      // ============================================================
+
+      function getOrCreatePlayerToken(roomCode) {
+        try {
+          const key = 'oddword-token-' + roomCode;
+          let tok = sessionStorage.getItem(key);
+          if (!tok) {
+            tok = randomToken();
+            sessionStorage.setItem(key, tok);
+          }
+          return tok;
+        } catch (_) {
+          return randomToken();
+        }
+      }
+
+      function connectAsPlayer(rawRoomCode, rawName, preferredToken = null) {
+        const roomCode = rawRoomCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        const name = rawName.trim();
+        if (roomCode.length < 4) {
+          playerClient.error = 'Enter the 4-character Room Code from the Game Master.';
+          render();
+          return;
+        }
+        if (!name) {
+          playerClient.error = 'Please enter your name.';
+          render();
+          return;
+        }
+
+        const saved = loadPlayerSession();
+        const reuseToken = preferredToken || (saved && saved.roomCode === roomCode && saved.name.toLowerCase() === name.toLowerCase() ? saved.token : null);
+
+        teardownPlayer();
+        playerClient.roomCode = roomCode;
+        playerClient.name = name;
+        playerClient.token = reuseToken || getOrCreatePlayerToken(roomCode);
+        playerClient.clientId = 'cli_' + Math.random().toString(36).slice(2);
+        playerClient.status = 'connecting';
+        playerClient.error = '';
+        render();
+
+        let resolved = false;
+
+        function attachTransport(transport) {
+          if (resolved) {
+            transport.close();
+            return;
+          }
+          resolved = true;
+          playerClient.transport = transport;
+          transport.send({
+            type: 'join',
+            name: playerClient.name,
+            token: playerClient.token
+          });
+        }
+
+        // Step 1: Quick check if a local browser tab is hosting this room (BroadcastChannel)
+        let localFound = false;
+        if (typeof BroadcastChannel !== 'undefined') {
+          const bc = new BroadcastChannel('oddword-local-' + roomCode);
+          playerClient.bc = bc;
+          bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg || msg.to !== playerClient.clientId) return;
+            if (msg.type === 'pong-host' && !resolved) {
+              localFound = true;
+              attachTransport({
+                type: 'bc',
+                send: (payload) => bc.postMessage({ ...payload, to: 'gm', from: playerClient.clientId }),
+                close: () => bc.close()
+              });
+              return;
+            }
+            handlePlayerIncomingMessage(msg);
+          };
+          bc.postMessage({ to: 'gm', from: playerClient.clientId, type: 'ping-host' });
+        }
+
+        // Step 2: If no local host responded within 260ms, connect over WebRTC (PeerJS)
+        setTimeout(() => {
+          if (localFound || resolved) return;
+          if (playerClient.bc) {
+            try { playerClient.bc.close(); } catch (_) {}
+            playerClient.bc = null;
+          }
+
+          if (typeof window.Peer === 'undefined') {
+            playerClient.status = 'error';
+            playerClient.error = 'Could not load multiplayer networking. Check your internet connection and reload.';
+            render();
+            return;
+          }
+
+          const peer = new window.Peer({ config: ICE_CONFIG });
+          playerClient.peer = peer;
+
+          const connectTimeout = setTimeout(() => {
+            if (!resolved && playerClient.status === 'connecting') {
+              playerClient.status = 'error';
+              playerClient.error = `Could not reach Room "${roomCode}". Check the code and make sure the Game Master's screen is open.`;
+              render();
+            }
+          }, 10000);
+
+          peer.on('open', () => {
+            const conn = peer.connect(PEER_PREFIX + roomCode, { reliable: true });
+            conn.on('open', () => {
+              clearTimeout(connectTimeout);
+              attachTransport({
+                type: 'peer',
+                send: (payload) => { if (conn.open) conn.send(payload); },
+                close: () => conn.close()
+              });
+            });
+            conn.on('data', (msg) => handlePlayerIncomingMessage(msg));
+            conn.on('close', () => {
+              if (app.mode === 'player') {
+                playerClient.status = 'reconnecting';
+                render();
+              }
+            });
+            conn.on('error', () => {
+              clearTimeout(connectTimeout);
+              playerClient.status = 'error';
+              playerClient.error = `Connection to Room "${roomCode}" failed. Verify the room code and try again.`;
+              render();
+            });
+          });
+
+          peer.on('error', (err) => {
+            clearTimeout(connectTimeout);
+            if (!resolved) {
+              playerClient.status = 'error';
+              playerClient.error = err && err.type === 'peer-unavailable'
+                ? `Room "${roomCode}" was not found. Double-check the code with the Game Master.`
+                : 'Connection error — please try joining again.';
+              render();
+            }
+          });
+        }, 260);
+      }
+
+      function playerSend(payload) {
+        if (!playerClient.transport) return;
+        playerClient.transport.send({
+          ...payload,
+          playerId: playerClient.view?.yourPlayerId,
+          token: playerClient.token
+        });
+      }
+
+      function handlePlayerIncomingMessage(msg) {
+        if (!msg || !msg.type) return;
+
+        if (msg.type === 'join-error') {
+          playerClient.status = 'error';
+          playerClient.error = msg.error || 'Could not join room.';
+          render();
+          return;
+        }
+
+        if (msg.type === 'joined') {
+          playerClient.status = 'connected';
+          playerClient.error = '';
+          savePlayerSession();
+          app.mode = 'player';
+          render();
+          return;
+        }
+
+        if (msg.type === 'kicked') {
+          clearPlayerSession();
+          teardownPlayer();
+          app.mode = 'player-join';
+          playerClient.error = msg.reason || 'You were removed from the room.';
+          render();
+          return;
+        }
+
+        if (msg.type === 'state' && msg.view) {
+          const prevPhase = playerClient.view?.phase;
+          const prevRound = playerClient.view?.roundNumber;
+          playerClient.view = msg.view;
+          playerClient.status = 'connected';
+
+          if (prevPhase !== msg.view.phase || prevRound !== msg.view.roundNumber) {
+            playerClient.voteSelection = [];
+            playerClient.clueDraft = '';
+            playerClient.clueExactWarning = false;
+            playerClient.peekWordOpen = false;
+            if (msg.view.phase === 'deal') {
+              playerClient.wordVisible = false;
+            }
+          }
+          render();
+        }
+      }
+
+      // ============================================================
+      // RENDERING
+      // ============================================================
+
+      function renderClueBoardHtml(players, clueOrder, clues, compact = false) {
+        if (!clues || clues.length === 0) {
+          return `<div class="subtle-box" style="padding:18px;text-align:center;"><p class="text-xs text-muted" style="margin:0;">Clues will appear here live as players submit them.</p></div>`;
+        }
+        const byPlayer = {};
+        clues.forEach((c) => {
+          if (!byPlayer[c.playerId]) byPlayer[c.playerId] = [];
+          byPlayer[c.playerId].push(c);
+        });
+        const order = clueOrder && clueOrder.length ? clueOrder : players.map((p) => p.id);
+        const rows = order.map((pid) => {
+          const p = players.find((x) => x.id === pid);
+          if (!p) return '';
+          const pClues = byPlayer[pid] || [];
           return `
             <div class="subtle-box row-between" style="padding:${compact ? '9px 12px' : '11px 14px'};">
               <div class="row">
-                ${avatarBadge(player, 28, 11)}
-                <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(player.name)}</span>
+                ${avatarBadge(p, 28, 11)}
+                <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(p.name)}</span>
               </div>
               <div class="row-wrap" style="justify-content:flex-end;">
                 ${pClues.length
@@ -1146,21 +1885,494 @@
             </div>
           `;
         }).join('');
-        return `<div class="stack-sm">${items}</div>`;
+        return `<div class="stack-sm">${rows}</div>`;
       }
 
-      function renderLobby(container) {
-        const canStart = state.players.length >= 3;
-        const playerCards = state.players.map((p) => `
+      function renderHeaderAndStepper() {
+        const roleBadge = document.getElementById('role-badge');
+        const roomBadge = document.getElementById('room-header-badge');
+        const headerSub = document.getElementById('header-sub');
+        const scoreBtn = document.getElementById('btn-scoreboard');
+        const scoreCount = document.getElementById('score-rounds-count');
+        const leaveBtn = document.getElementById('btn-leave');
+        const stepperNav = document.getElementById('stepper-nav');
+        const stepperList = document.getElementById('stepper-list');
+
+        if (app.mode === 'landing' || app.mode === 'player-join') {
+          roleBadge.classList.add('hidden');
+          roomBadge.classList.add('hidden');
+          scoreBtn.classList.add('hidden');
+          leaveBtn.classList.add('hidden');
+          stepperNav.classList.add('hidden');
+          headerSub.textContent = 'Majority vs. Minority Word Deduction';
+          return;
+        }
+
+        leaveBtn.classList.remove('hidden');
+        stepperNav.classList.remove('hidden');
+
+        if (app.mode === 'gm') {
+          roleBadge.textContent = 'Game Master';
+          roleBadge.className = 'pill tint-warning';
+          roomBadge.textContent = 'Room ' + gm.roomCode;
+          roomBadge.classList.remove('hidden');
+          headerSub.textContent = `Host Console · Round ${gm.roundNumber}`;
+
+          if (gm.completedRounds > 0) {
+            scoreBtn.classList.remove('hidden');
+            scoreCount.textContent = `(${gm.completedRounds}R)`;
+          } else {
+            scoreBtn.classList.add('hidden');
+          }
+        } else {
+          const v = playerClient.view;
+          roleBadge.textContent = 'Player';
+          roleBadge.className = 'pill tint-majority';
+          roomBadge.textContent = 'Room ' + (v?.roomCode || playerClient.roomCode);
+          roomBadge.classList.remove('hidden');
+          headerSub.textContent = `${playerClient.name} · Round ${v?.roundNumber || 1}`;
+
+          if (v && v.completedRounds > 0) {
+            scoreBtn.classList.remove('hidden');
+            scoreCount.textContent = `(${v.completedRounds}R)`;
+          } else {
+            scoreBtn.classList.add('hidden');
+          }
+        }
+
+        const rawPhase = app.mode === 'gm' ? gm.phase : (playerClient.view?.phase || 'lobby');
+        const normalizedPhase = rawPhase === 'tiebreak' ? 'vote' : rawPhase;
+        const currentIdx = PHASES.findIndex((p) => p.id === normalizedPhase);
+        stepperList.innerHTML = PHASES.map((step, idx) => {
+          const cls = idx === currentIdx ? 'step-pill current' : idx < currentIdx ? 'step-pill past' : 'step-pill';
+          const sep = idx < PHASES.length - 1 ? '<span class="stepper-sep" aria-hidden="true">/</span>' : '';
+          return `<li style="display:inline-flex;align-items:center;gap:6px;"><span class="${cls}" ${idx === currentIdx ? 'aria-current="step"' : ''}>${step.label}</span>${sep}</li>`;
+        }).join('');
+      }
+
+      // --- Landing Role Picker ---
+      function renderLanding(container) {
+        const savedGm = loadGmSnapshot();
+        const savedPlayer = loadPlayerSession();
+
+        const resumeCards = [];
+        if (savedGm) {
+          resumeCards.push(`
+            <div class="card row-between" style="padding:16px 20px;">
+              <div>
+                <p class="eyebrow text-minority" style="margin:0;">Saved Game Master Room</p>
+                <p class="text-sm" style="margin:4px 0 0;font-weight:600;">
+                  Room <span class="mono">${escapeHtml(savedGm.roomCode)}</span> · Round ${savedGm.roundNumber || 1} · ${(savedGm.players || []).length} players
+                </p>
+              </div>
+              <div class="row-wrap">
+                <button id="btn-resume-gm" type="button" class="btn btn-primary btn-sm">Resume Room &rarr;</button>
+                <button id="btn-dismiss-gm" type="button" class="btn btn-ghost btn-sm">Dismiss</button>
+              </div>
+            </div>
+          `);
+        }
+        if (savedPlayer) {
+          resumeCards.push(`
+            <div class="card row-between" style="padding:16px 20px;">
+              <div>
+                <p class="eyebrow text-majority" style="margin:0;">Previous Player Session</p>
+                <p class="text-sm" style="margin:4px 0 0;font-weight:600;">
+                  Room <span class="mono">${escapeHtml(savedPlayer.roomCode)}</span> as ${escapeHtml(savedPlayer.name)}
+                </p>
+              </div>
+              <div class="row-wrap">
+                <button id="btn-resume-player" type="button" class="btn btn-primary btn-sm">Rejoin &rarr;</button>
+                <button id="btn-dismiss-player" type="button" class="btn btn-ghost btn-sm">Dismiss</button>
+              </div>
+            </div>
+          `);
+        }
+
+        container.innerHTML = `
+          <section class="phase-enter stack">
+            <div style="text-align:center;padding:8px 0 4px;">
+              <p class="eyebrow" style="margin:0;">Choose Your Role</p>
+              <h2 style="font-size:26px;margin-top:6px;">How are you joining this game?</h2>
+              <p class="text-sm text-muted" style="margin:8px auto 0;max-width:480px;">
+                One person hosts as the <strong>Game Master</strong> and shares the room code. Everyone else joins as a <strong>Player</strong> on their own screen.
+              </p>
+            </div>
+
+            ${resumeCards.join('')}
+
+            <div class="grid-2">
+              <button id="choose-player" type="button" class="interactive-card role-card">
+                <div class="stack-sm">
+                  <span class="role-icon tint-majority" aria-hidden="true">P</span>
+                  <div>
+                    <h3 style="font-size:18px;margin-bottom:4px;">Join as Player</h3>
+                    <p class="text-xs text-muted" style="margin:0;line-height:1.5;">
+                      Enter a room code and your name to receive your private word, submit clues, and cast secret votes on your own screen.
+                    </p>
+                  </div>
+                </div>
+                <span class="btn btn-primary btn-md" style="width:100%;">Join a Room &rarr;</span>
+              </button>
+
+              <button id="choose-gm" type="button" class="interactive-card role-card">
+                <div class="stack-sm">
+                  <span class="role-icon tint-warning" aria-hidden="true">GM</span>
+                  <div>
+                    <h3 style="font-size:18px;margin-bottom:4px;">Host as Game Master</h3>
+                    <p class="text-xs text-muted" style="margin:0;line-height:1.5;">
+                      Create a live room, set the Majority &amp; Minority group sizes, assign secret words, and run each round from your host console.
+                    </p>
+                  </div>
+                </div>
+                <span class="btn btn-secondary btn-md" style="width:100%;">Create Room &rarr;</span>
+              </button>
+            </div>
+          </section>
+        `;
+
+        document.getElementById('btn-resume-gm')?.addEventListener('click', () => startHostingRoom(savedGm));
+        document.getElementById('btn-dismiss-gm')?.addEventListener('click', () => { clearGmSnapshot(); render(); });
+        document.getElementById('btn-resume-player')?.addEventListener('click', () => {
+          playerClient.token = savedPlayer.token || getOrCreatePlayerToken(savedPlayer.roomCode);
+          app.mode = 'player-join';
+          connectAsPlayer(savedPlayer.roomCode, savedPlayer.name);
+        });
+        document.getElementById('btn-dismiss-player')?.addEventListener('click', () => { clearPlayerSession(); render(); });
+
+        document.getElementById('choose-player').addEventListener('click', () => {
+          playerClient.error = '';
+          playerClient.status = 'idle';
+          app.mode = 'player-join';
+          render();
+        });
+
+        document.getElementById('choose-gm').addEventListener('click', () => startHostingRoom(null));
+      }
+
+      // --- Player Join Screen ---
+      function renderPlayerJoin(container) {
+        const isConnecting = playerClient.status === 'connecting';
+        const prefillCode = playerClient.roomCode || app.inviteRoomCode || '';
+
+        container.innerHTML = `
+          <section class="phase-enter" style="max-width:440px;margin:0 auto;">
+            <div class="card stack-md">
+              <div class="row-between">
+                <div>
+                  <p class="eyebrow text-majority" style="margin:0;">Player Screen</p>
+                  <h2 style="margin-top:4px;">Join Game Room</h2>
+                </div>
+                <button id="btn-back-roles" type="button" class="btn btn-ghost btn-sm">&larr; Switch Role</button>
+              </div>
+
+              ${app.inviteRoomCode
+                ? `<div class="banner tint-majority">You were invited to Room <strong class="mono">${escapeHtml(app.inviteRoomCode)}</strong>. Enter your name below to join.</div>`
+                : ''}
+
+              <form id="player-join-form" class="stack-md">
+                <div>
+                  <label for="join-code-input" class="text-xs text-muted" style="display:block;font-weight:600;margin-bottom:6px;">Room Code</label>
+                  <input id="join-code-input" type="text" maxlength="6" autocomplete="off" value="${escapeHtml(prefillCode)}" placeholder="ABCD" class="input code-input" ${isConnecting ? 'disabled' : ''} />
+                </div>
+
+                <div>
+                  <label for="join-name-input" class="text-xs text-muted" style="display:block;font-weight:600;margin-bottom:6px;">Your Name</label>
+                  <input id="join-name-input" type="text" maxlength="24" autocomplete="off" value="${escapeHtml(playerClient.name)}" placeholder="Enter your name..." class="input" ${isConnecting ? 'disabled' : ''} />
+                </div>
+
+                ${playerClient.error ? `<p class="text-xs text-error" style="margin:0;" role="alert">${escapeHtml(playerClient.error)}</p>` : ''}
+
+                <button type="submit" ${isConnecting ? 'disabled' : ''} class="btn btn-primary btn-full">
+                  ${isConnecting ? 'Connecting to Room...' : 'Join Game &rarr;'}
+                </button>
+              </form>
+            </div>
+          </section>
+        `;
+
+        document.getElementById('btn-back-roles').addEventListener('click', () => {
+          teardownPlayer();
+          app.inviteRoomCode = '';
+          app.mode = 'landing';
+          render();
+        });
+
+        const codeInput = document.getElementById('join-code-input');
+        const nameInput = document.getElementById('join-name-input');
+        if (prefillCode && !playerClient.name) nameInput.focus();
+        else if (!prefillCode) codeInput.focus();
+
+        document.getElementById('player-join-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          connectAsPlayer(codeInput.value, nameInput.value);
+        });
+      }
+
+      // ============================================================
+      // GAME MASTER SCREENS
+      // ============================================================
+
+      function renderGmView(container) {
+        if (gm.phase === 'lobby') renderGmLobby(container);
+        else if (gm.phase === 'deal') renderGmDeal(container);
+        else if (gm.phase === 'clues') renderGmClues(container);
+        else if (gm.phase === 'vote') renderGmVote(container);
+        else if (gm.phase === 'tiebreak') renderGmTiebreak(container);
+        else if (gm.phase === 'results') renderGmResults(container);
+      }
+
+      function renderGmLobby(container) {
+        clampGmCounts();
+        const total = gm.players.length;
+        const canConfigure = total >= 3;
+        const majorityCount = Math.max(0, total - gm.minorityCount);
+        const maxMin = canConfigure ? maxMinorityForCount(total) : 1;
+        const minElim = gm.minorityCount;
+        const maxElim = canConfigure ? Math.max(minElim, total - 2) : 1;
+        const recElim = canConfigure ? recommendedEliminations(total, gm.minorityCount) : 1;
+        const majPct = total > 0 ? Math.round((majorityCount / total) * 100) : 70;
+        const minPct = 100 - majPct;
+
+        const statusBadge = gm.hostStatus === 'online'
+          ? '<span class="pill tint-success"><span class="dot dot-online"></span> Live Room Ready</span>'
+          : gm.hostStatus === 'connecting'
+            ? '<span class="pill tint-warning"><span class="dot dot-warn"></span> Starting Room...</span>'
+            : '<span class="pill pill-subtle"><span class="dot dot-warn"></span> Local Tab Mode</span>';
+
+        const playerCards = gm.players.map((p) => `
           <div class="subtle-box row-between" style="padding:10px 12px;">
             <div class="row">
               ${avatarBadge(p, 32, 12)}
               <div style="min-width:0;">
-                <p class="text-sm truncate" style="margin:0;font-weight:600;">${escapeHtml(p.name)}</p>
+                <div class="row" style="gap:6px;">
+                  <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(p.name)}</span>
+                  <span class="dot ${p.connected ? 'dot-online' : 'dot-off'}" title="${p.connected ? 'Connected' : 'Disconnected'}"></span>
+                </div>
                 ${p.score > 0 ? `<p class="text-xs text-muted tabular" style="margin:0;">${p.score} ${p.score === 1 ? 'win' : 'wins'}</p>` : ''}
               </div>
             </div>
-            <button type="button" data-remove-player="${p.id}" class="btn btn-ghost btn-sm" aria-label="Remove ${escapeHtml(p.name)}">Remove</button>
+            <button type="button" data-kick="${p.id}" class="btn btn-ghost btn-sm">Kick</button>
+          </div>
+        `).join('');
+
+        const inviteUrl = buildInviteUrl(gm.roomCode);
+
+        container.innerHTML = `
+          <section class="phase-enter stack">
+            <!-- Room Invite Card -->
+            <div class="card stack-md">
+              <div class="row-between">
+                <div>
+                  <p class="eyebrow" style="margin:0;">Share with Players</p>
+                  <div class="row-wrap" style="margin-top:6px;gap:12px;">
+                    <span class="room-code-display">${escapeHtml(gm.roomCode)}</span>
+                    ${statusBadge}
+                  </div>
+                </div>
+                <div class="row-wrap">
+                  ${typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+                    ? `<button id="btn-share-link" type="button" class="btn btn-primary btn-sm">Share Invite</button>`
+                    : ''}
+                  <button id="btn-copy-link" type="button" class="btn ${typeof navigator !== 'undefined' && typeof navigator.share === 'function' ? 'btn-secondary' : 'btn-primary'} btn-sm">
+                    ${app.copyFeedback === 'link' ? 'Invite Link Copied!' : 'Copy Invite Link'}
+                  </button>
+                  <button id="btn-copy-code" type="button" class="btn btn-secondary btn-sm">
+                    ${app.copyFeedback === 'code' ? 'Code Copied!' : 'Copy Code'}
+                  </button>
+                </div>
+              </div>
+              <div class="subtle-box mono text-xs truncate" style="padding:8px 12px;color:var(--muted);user-select:all;" title="${escapeHtml(inviteUrl)}">
+                ${escapeHtml(inviteUrl)}
+              </div>
+              ${gm.hostError ? `<p class="text-xs text-muted" style="margin:0;">${escapeHtml(gm.hostError)}</p>` : ''}
+              <p class="text-xs text-muted" style="margin:0;">
+                Send this link to all players — they can open it on their phones, enter their name, and join straight into Room <strong>${escapeHtml(gm.roomCode)}</strong>.
+              </p>
+            </div>
+
+            <!-- Live Player Roster -->
+            <div class="card stack-sm">
+              <div class="row-between">
+                <h3>Joined Players</h3>
+                <span class="pill pill-subtle mono tabular">${total} / 12</span>
+              </div>
+              ${total === 0
+                ? `<div class="subtle-box" style="padding:24px 16px;text-align:center;">
+                    <p class="text-sm" style="margin:0;font-weight:600;">Waiting for players to join...</p>
+                    <p class="text-xs text-muted" style="margin:4px 0 0;">Need at least 3 players. Tip: you can test right now by opening the invite link in new browser tabs.</p>
+                  </div>`
+                : `<div class="grid-2">${playerCards}</div>`}
+            </div>
+
+            <!-- GM Group & Word Setup -->
+            <div class="card stack-md">
+              <div>
+                <h3>Round ${gm.roundNumber} Setup (GM Only)</h3>
+                <p class="text-xs text-muted" style="margin:3px 0 0;">Choose group sizes, eliminations, and the two secret words.</p>
+              </div>
+
+              ${canConfigure
+                ? `
+                  <div class="stack-sm">
+                    <div class="row-between">
+                      <div class="row-wrap text-sm">
+                        <span>Majority: <strong class="tabular text-majority">${majorityCount}</strong></span>
+                        <span class="text-muted">&middot;</span>
+                        <span>Minority: <strong class="tabular text-minority">${gm.minorityCount}</strong></span>
+                      </div>
+                      <div class="row">
+                        <span class="text-xs text-muted">Minority size</span>
+                        <button id="gm-min-dec" type="button" ${gm.minorityCount <= 1 ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Decrease minority">&minus;</button>
+                        <span class="tabular" style="width:22px;text-align:center;font-weight:700;">${gm.minorityCount}</span>
+                        <button id="gm-min-inc" type="button" ${gm.minorityCount >= maxMin ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Increase minority">+</button>
+                      </div>
+                    </div>
+                    <div class="split-bar" aria-hidden="true">
+                      <div class="split-seg" style="width:${majPct}%;background-color:var(--majority);"></div>
+                      <div class="split-seg" style="width:${minPct}%;background-color:var(--minority);"></div>
+                    </div>
+                  </div>
+
+                  <hr class="divider" />
+
+                  <div class="row-between">
+                    <div style="min-width:0;">
+                      <div class="row-wrap">
+                        <span class="text-sm" style="font-weight:600;">Players voted out this round</span>
+                        ${gm.eliminateCount === recElim
+                          ? `<span class="pill pill-subtle">Auto for ${total}p</span>`
+                          : `<button id="gm-reset-elim" type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;text-decoration:underline;">Reset to ${recElim}</button>`}
+                      </div>
+                      <p class="text-xs text-muted" style="margin:3px 0 0;">
+                        Majority wins only if all ${gm.minorityCount} minority ${gm.minorityCount === 1 ? 'player is' : 'players are'} eliminated.
+                      </p>
+                    </div>
+                    <div class="row" style="flex-shrink:0;">
+                      <button id="gm-elim-dec" type="button" ${gm.eliminateCount <= minElim ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Decrease vote-outs">&minus;</button>
+                      <span class="tabular" style="width:22px;text-align:center;font-weight:700;">${gm.eliminateCount}</span>
+                      <button id="gm-elim-inc" type="button" ${gm.eliminateCount >= maxElim ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Increase vote-outs">+</button>
+                    </div>
+                  </div>
+                `
+                : `<div class="subtle-box text-xs text-muted" style="padding:12px 14px;">Group split and vote-out scaling unlock once at least <strong>3 players</strong> join (${Math.max(0, 3 - total)} more needed). You can already pick your secret words below!</div>`}
+
+              <hr class="divider" />
+
+              <div class="row-between">
+                <span class="text-sm" style="font-weight:600;">Secret Words</span>
+                <button id="gm-suggest-pair" type="button" class="btn btn-secondary btn-sm">Suggest Word Pair</button>
+              </div>
+
+              <div class="grid-2">
+                <div>
+                  <label for="gm-maj-word" class="text-xs text-muted" style="display:block;font-weight:600;margin-bottom:6px;">Majority Word</label>
+                  <input id="gm-maj-word" type="${gm.showWordsInSetup ? 'text' : 'password'}" autocomplete="off" value="${escapeHtml(gm.majorityWord)}" placeholder="e.g., Coffee" class="input" />
+                </div>
+                <div>
+                  <label for="gm-min-word" class="text-xs text-muted" style="display:block;font-weight:600;margin-bottom:6px;">Minority Word</label>
+                  <input id="gm-min-word" type="${gm.showWordsInSetup ? 'text' : 'password'}" autocomplete="off" value="${escapeHtml(gm.minorityWord)}" placeholder="e.g., Tea" class="input" />
+                </div>
+              </div>
+
+              <label class="row text-xs text-muted" style="cursor:pointer;user-select:none;gap:8px;">
+                <input id="gm-toggle-words" type="checkbox" ${gm.showWordsInSetup ? 'checked' : ''} style="accent-color:var(--primary);" />
+                Show typed words on screen
+              </label>
+
+              <p id="gm-setup-error" class="text-xs text-error hidden" style="margin:0;" role="alert"></p>
+
+              <div style="display:flex;justify-content:flex-end;">
+                <button id="gm-deal-btn" type="button" ${canConfigure ? '' : 'disabled'} class="btn btn-primary btn-md">
+                  Assign Groups &amp; Deal Words &rarr;
+                </button>
+              </div>
+            </div>
+          </section>
+        `;
+
+        document.getElementById('btn-share-link')?.addEventListener('click', async () => {
+          try {
+            await navigator.share({
+              title: 'Join my Oddword game!',
+              text: `Join Oddword Room ${gm.roomCode}:`,
+              url: inviteUrl
+            });
+          } catch (_) {}
+        });
+        document.getElementById('btn-copy-link').addEventListener('click', () => copyText(inviteUrl, 'link'));
+        document.getElementById('btn-copy-code').addEventListener('click', () => copyText(gm.roomCode, 'code'));
+
+        container.querySelectorAll('[data-kick]').forEach((btn) => {
+          btn.addEventListener('click', () => gmKickPlayer(Number(btn.dataset.kick)));
+        });
+
+        document.getElementById('gm-min-dec')?.addEventListener('click', () => { gm.minorityCount = Math.max(1, gm.minorityCount - 1); clampGmCounts(); render(); });
+        document.getElementById('gm-min-inc')?.addEventListener('click', () => { gm.minorityCount = Math.min(maxMin, gm.minorityCount + 1); clampGmCounts(); render(); });
+        document.getElementById('gm-elim-dec')?.addEventListener('click', () => { gm.eliminateCustomized = true; gm.eliminateCount = Math.max(minElim, gm.eliminateCount - 1); render(); });
+        document.getElementById('gm-elim-inc')?.addEventListener('click', () => { gm.eliminateCustomized = true; gm.eliminateCount = Math.min(maxElim, gm.eliminateCount + 1); render(); });
+        document.getElementById('gm-reset-elim')?.addEventListener('click', () => { gm.eliminateCustomized = false; clampGmCounts(); render(); });
+
+        document.getElementById('gm-suggest-pair').addEventListener('click', () => {
+          const [w1, w2] = drawWordPair();
+          gm.majorityWord = w1;
+          gm.minorityWord = w2;
+          gm.showWordsInSetup = true;
+          render();
+        });
+
+        document.getElementById('gm-maj-word').addEventListener('input', (e) => { gm.majorityWord = e.target.value; });
+        document.getElementById('gm-min-word').addEventListener('input', (e) => { gm.minorityWord = e.target.value; });
+        document.getElementById('gm-toggle-words').addEventListener('change', (e) => { gm.showWordsInSetup = e.target.checked; render(); });
+
+        document.getElementById('gm-deal-btn').addEventListener('click', () => {
+          const res = gmDealWords();
+          if (!res.ok) {
+            const err = document.getElementById('gm-setup-error');
+            err.textContent = res.error;
+            err.classList.remove('hidden');
+          }
+        });
+      }
+
+      function renderGmSecretOverviewCard() {
+        const majPlayers = gm.players.filter((p) => gm.assignments[p.id]?.group === 'majority').map((p) => p.name);
+        const minPlayers = gm.players.filter((p) => gm.assignments[p.id]?.group === 'minority').map((p) => p.name);
+        return `
+          <div class="card stack-sm">
+            <div class="row-between">
+              <h3>GM Secret Key</h3>
+              <button id="gm-toggle-overview" type="button" class="btn btn-secondary btn-sm">
+                ${gm.showSecretOverview ? 'Hide Assignments' : 'Peek Assignments'}
+              </button>
+            </div>
+            ${gm.showSecretOverview
+              ? `<div class="grid-2">
+                  <div class="subtle-box" style="padding:12px 14px;">
+                    <p class="eyebrow text-majority" style="margin:0;">Majority · ${escapeHtml(gm.majorityWord)}</p>
+                    <p class="text-xs text-muted" style="margin:6px 0 0;">${majPlayers.map(escapeHtml).join(', ')}</p>
+                  </div>
+                  <div class="subtle-box" style="padding:12px 14px;">
+                    <p class="eyebrow text-minority" style="margin:0;">Minority · ${escapeHtml(gm.minorityWord)}</p>
+                    <p class="text-xs text-muted" style="margin:6px 0 0;">${minPlayers.map(escapeHtml).join(', ')}</p>
+                  </div>
+                </div>`
+              : `<p class="text-xs text-muted" style="margin:0;">Hidden so nearby players can't glance at your screen.</p>`}
+          </div>
+        `;
+      }
+
+      function renderGmDeal(container) {
+        const readyCount = gm.players.filter((p) => p.ready).length;
+        const allReady = readyCount === gm.players.length;
+
+        const cards = gm.players.map((p) => `
+          <div class="subtle-box row-between" style="padding:12px 14px;">
+            <div class="row">
+              ${avatarBadge(p, 32, 12)}
+              <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(p.name)}</span>
+            </div>
+            <span class="pill ${p.ready ? 'tint-success' : 'pill-subtle'}">${p.ready ? 'Ready ✓' : 'Viewing...'}</span>
           </div>
         `).join('');
 
@@ -1169,302 +2381,116 @@
             <div class="card stack-md">
               <div class="row-between">
                 <div>
-                  <h2>Player Lobby</h2>
-                  <p class="text-xs text-muted" style="margin:3px 0 0;">Add 3 to 12 players to play together on one shared device.</p>
+                  <h2>Words Sent to Players</h2>
+                  <p class="text-xs text-muted" style="margin:3px 0 0;">Each player now sees only their own secret word on their device.</p>
                 </div>
-                <button id="btn-quick-fill" type="button" class="btn btn-secondary btn-sm">Quick Fill (6 Players)</button>
+                <span class="pill pill-subtle mono tabular">${readyCount} / ${gm.players.length} ready</span>
               </div>
-
-              <div>
-                <form id="add-player-form" class="form-inline">
-                  <label for="player-name-input" class="sr-only">Player name</label>
-                  <input id="player-name-input" type="text" maxlength="24" autocomplete="off" placeholder="Enter player name..." class="input" />
-                  <button type="submit" class="btn btn-primary btn-md" style="flex-shrink:0;">Join</button>
-                </form>
-                <p id="lobby-error" class="text-xs text-error hidden" style="margin:8px 0 0;" role="alert"></p>
-              </div>
-
-              <div class="stack-sm">
-                <div class="row-between">
-                  <span class="eyebrow">Joined Players</span>
-                  <span class="mono text-xs text-muted tabular">${state.players.length} / 12</span>
-                </div>
-                ${state.players.length === 0
-                  ? `<div class="subtle-box" style="padding:26px 16px;text-align:center;">
-                      <p class="text-sm" style="margin:0;font-weight:600;">No players in the room yet</p>
-                      <p class="text-xs text-muted" style="margin:4px 0 0;">Type names above or use Quick Fill to start a 6-player round immediately.</p>
-                    </div>`
-                  : `<div class="grid-2">${playerCards}</div>`}
+              <div class="grid-2">${cards}</div>
+              <div class="row-between">
+                <p class="text-xs text-muted" style="margin:0;">${allReady ? 'Everyone is ready!' : 'Waiting for players to confirm their words (or start whenever ready).'}</p>
+                <button id="gm-start-clues" type="button" class="btn btn-primary btn-md">Start Clue Round &rarr;</button>
               </div>
             </div>
-
-            <div class="row-between">
-              <p class="text-xs text-muted" style="margin:0;">
-                ${canStart
-                  ? `Ready with ${state.players.length} players. Next, the Game Master sets group sizes and secret words.`
-                  : `Add at least ${3 - state.players.length} more ${3 - state.players.length === 1 ? 'player' : 'players'} to begin.`}
-              </p>
-              <button id="btn-to-setup" type="button" ${canStart ? '' : 'disabled'} class="btn btn-primary btn-md">Continue to GM Setup &rarr;</button>
-            </div>
+            ${renderGmSecretOverviewCard()}
           </section>
         `;
 
-        const form = document.getElementById('add-player-form');
-        const input = document.getElementById('player-name-input');
-        const errEl = document.getElementById('lobby-error');
-
-        form.addEventListener('submit', (e) => {
-          e.preventDefault();
-          const res = addPlayer(input.value);
-          if (!res.ok) {
-            errEl.textContent = res.error;
-            errEl.classList.remove('hidden');
-            input.focus();
-            return;
-          }
-          render();
-          document.getElementById('player-name-input')?.focus();
-        });
-
-        document.getElementById('btn-quick-fill').addEventListener('click', () => {
-          quickFillPlayers();
+        document.getElementById('gm-start-clues').addEventListener('click', () => {
+          gm.phase = 'clues';
+          gm.clueTurnIndex = 0;
+          gm.clueRoundIndex = 1;
+          broadcastStates();
           render();
         });
-
-        container.querySelectorAll('[data-remove-player]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            removePlayer(Number(btn.dataset.removePlayer));
-            render();
-          });
-        });
-
-        document.getElementById('btn-to-setup').addEventListener('click', () => {
-          if (state.players.length < 3) return;
-          clampSetupCounts();
-          state.phase = 'setup';
+        document.getElementById('gm-toggle-overview').addEventListener('click', () => {
+          gm.showSecretOverview = !gm.showSecretOverview;
           render();
         });
       }
 
-      function renderSetup(container) {
-        clampSetupCounts();
-        const total = state.players.length;
-        const majorityCount = total - state.minorityCount;
-        const maxMin = maxMinorityForCount(total);
-        const minElim = state.minorityCount;
-        const maxElim = Math.max(minElim, total - 2);
-        const recElim = recommendedEliminations(total, state.minorityCount);
-        const majPct = Math.round((majorityCount / total) * 100);
-        const minPct = 100 - majPct;
+      function renderGmClues(container) {
+        const complete = gm.clueTurnIndex >= gm.clueOrder.length;
+        const activePlayer = complete ? null : gmGetPlayer(gm.clueOrder[gm.clueTurnIndex]);
 
         container.innerHTML = `
           <section class="phase-enter stack">
-            <div class="banner tint-warning row-between">
-              <div><strong>Game Master Screen:</strong> Keep this screen private while choosing group sizes and secret words.</div>
-              <button id="btn-back-lobby" type="button" class="btn btn-secondary btn-sm">Edit Players</button>
-            </div>
-
             <div class="card stack-md">
-              <div>
-                <h3>Group Split &amp; Voting Rules</h3>
-                <p class="text-xs text-muted" style="margin:3px 0 0;">${total} players will be randomly assigned to Majority and Minority groups.</p>
-              </div>
-
-              <div class="stack-sm">
-                <div class="row-between">
-                  <div class="row-wrap text-sm">
-                    <span>Majority: <strong class="tabular text-majority">${majorityCount}</strong></span>
-                    <span class="text-muted">&middot;</span>
-                    <span>Minority: <strong class="tabular text-minority">${state.minorityCount}</strong></span>
+              ${!complete
+                ? `<div class="row-between">
+                    <div class="row">
+                      ${avatarBadge(activePlayer, 40, 14)}
+                      <div>
+                        <p class="eyebrow" style="margin:0;">Clue Round ${gm.clueRoundIndex} · Turn ${gm.clueTurnIndex + 1} of ${gm.clueOrder.length}</p>
+                        <h2 style="margin-top:2px;">Waiting for ${escapeHtml(activePlayer.name)}</h2>
+                      </div>
+                    </div>
+                    <button id="gm-skip-turn" type="button" class="btn btn-ghost btn-sm">Skip Turn</button>
                   </div>
-                  <div class="row">
-                    <span class="text-xs text-muted">Minority size</span>
-                    <button id="btn-min-dec" type="button" ${state.minorityCount <= 1 ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Decrease minority size">&minus;</button>
-                    <span class="tabular" style="width:22px;text-align:center;font-weight:700;">${state.minorityCount}</span>
-                    <button id="btn-min-inc" type="button" ${state.minorityCount >= maxMin ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Increase minority size">+</button>
+                  <p class="text-xs text-muted" style="margin:0;">${escapeHtml(activePlayer.name)} is submitting a clue from their device.</p>`
+                : `<div>
+                    <p class="eyebrow text-success" style="margin:0;">Clue Round ${gm.clueRoundIndex} Complete</p>
+                    <h2 style="margin-top:4px;">Ready to Vote?</h2>
+                    <p class="text-xs text-muted" style="margin:4px 0 0;">Let players discuss the clues, then open secret voting on everyone's screen — or run another clue round.</p>
                   </div>
-                </div>
-                <div class="split-bar" aria-hidden="true">
-                  <div class="split-seg" style="width:${majPct}%;background-color:var(--majority);"></div>
-                  <div class="split-seg" style="width:${minPct}%;background-color:var(--minority);"></div>
-                </div>
-              </div>
-
-              <hr class="divider" />
-
-              <div class="row-between">
-                <div style="min-width:0;">
                   <div class="row-wrap">
-                    <span class="text-sm" style="font-weight:600;">Players voted out per round</span>
-                    ${state.eliminateCount === recElim
-                      ? `<span class="pill pill-subtle">Auto for ${total}p</span>`
-                      : `<button id="btn-reset-elim" type="button" class="btn btn-ghost btn-sm" style="padding:2px 6px;text-decoration:underline;">Reset to ${recElim}</button>`}
-                  </div>
-                  <p class="text-xs text-muted" style="margin:4px 0 0;">
-                    Majority wins only if all ${state.minorityCount} minority ${state.minorityCount === 1 ? 'player is' : 'players are'} among the ${state.eliminateCount} voted out.
-                  </p>
-                </div>
-                <div class="row" style="flex-shrink:0;">
-                  <button id="btn-elim-dec" type="button" ${state.eliminateCount <= minElim ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Decrease vote-outs">&minus;</button>
-                  <span class="tabular" style="width:22px;text-align:center;font-weight:700;">${state.eliminateCount}</span>
-                  <button id="btn-elim-inc" type="button" ${state.eliminateCount >= maxElim ? 'disabled' : ''} class="btn btn-secondary btn-icon" aria-label="Increase vote-outs">+</button>
-                </div>
-              </div>
+                    <button id="gm-open-vote" type="button" class="btn btn-primary btn-md">Open Secret Voting &rarr;</button>
+                    <button id="gm-more-clues" type="button" class="btn btn-secondary btn-md">+ Play Clue Round ${gm.clueRoundIndex + 1}</button>
+                  </div>`}
             </div>
 
-            <div class="card stack-md">
+            <div class="card stack-sm">
               <div class="row-between">
-                <div>
-                  <h3>Assign Secret Words</h3>
-                  <p class="text-xs text-muted" style="margin:3px 0 0;">Pick two related words — close enough to spark debate, distinct enough to deduce.</p>
-                </div>
-                <div class="row-wrap">
-                  <button id="btn-suggest-pair" type="button" class="btn btn-secondary btn-sm">Suggest Pair</button>
-                  <button id="btn-blind-pair" type="button" class="btn btn-secondary btn-sm">Mystery Pair (GM Plays)</button>
-                </div>
+                <h3>Live Clue Board</h3>
+                <span class="text-xs text-muted tabular">${gm.clues.length} submitted</span>
               </div>
-
-              ${state.blindPairActive
-                ? `<div class="subtle-box row-between" style="padding:14px 16px;">
-                    <div>
-                      <p class="text-sm" style="margin:0;font-weight:600;">Mystery word pair locked in</p>
-                      <p class="text-xs text-muted" style="margin:3px 0 0;">Both words were picked randomly and hidden so even the Game Master can play blind.</p>
-                    </div>
-                    <button id="btn-clear-blind" type="button" class="btn btn-ghost btn-sm">Type custom words</button>
-                  </div>`
-                : `<div class="grid-2">
-                    <div>
-                      <label for="majority-word-input" class="text-xs text-muted" style="display:block;font-weight:600;margin-bottom:6px;">Majority Word (${majorityCount} players)</label>
-                      <input id="majority-word-input" type="${state.showWordsInSetup ? 'text' : 'password'}" autocomplete="off" value="${escapeHtml(state.majorityWord)}" placeholder="e.g., Coffee" class="input" />
-                    </div>
-                    <div>
-                      <label for="minority-word-input" class="text-xs text-muted" style="display:block;font-weight:600;margin-bottom:6px;">Minority Word (${state.minorityCount} ${state.minorityCount === 1 ? 'player' : 'players'})</label>
-                      <input id="minority-word-input" type="${state.showWordsInSetup ? 'text' : 'password'}" autocomplete="off" value="${escapeHtml(state.minorityWord)}" placeholder="e.g., Tea" class="input" />
-                    </div>
-                  </div>
-                  <label class="row text-xs text-muted" style="cursor:pointer;user-select:none;gap:8px;">
-                    <input id="toggle-show-words" type="checkbox" ${state.showWordsInSetup ? 'checked' : ''} style="accent-color:var(--primary);" />
-                    Show typed words on screen
-                  </label>`}
-
-              <p id="setup-error" class="text-xs text-error hidden" style="margin:0;" role="alert"></p>
+              ${renderClueBoardHtml(gm.players, gm.clueOrder, gm.clues)}
             </div>
 
-            <div class="row-between">
-              <p class="text-xs text-muted" style="margin:0;">Players are randomly assigned and never told which group they are in.</p>
-              <button id="btn-deal-words" type="button" class="btn btn-primary btn-md">Shuffle &amp; Deal Words &rarr;</button>
-            </div>
+            ${renderGmSecretOverviewCard()}
           </section>
         `;
 
-        document.getElementById('btn-back-lobby').addEventListener('click', () => { state.phase = 'lobby'; render(); });
-        document.getElementById('btn-min-dec').addEventListener('click', () => { state.minorityCount = Math.max(1, state.minorityCount - 1); clampSetupCounts(); render(); });
-        document.getElementById('btn-min-inc').addEventListener('click', () => { state.minorityCount = Math.min(maxMin, state.minorityCount + 1); clampSetupCounts(); render(); });
-        document.getElementById('btn-elim-dec').addEventListener('click', () => { state.eliminateCustomized = true; state.eliminateCount = Math.max(minElim, state.eliminateCount - 1); render(); });
-        document.getElementById('btn-elim-inc').addEventListener('click', () => { state.eliminateCustomized = true; state.eliminateCount = Math.min(maxElim, state.eliminateCount + 1); render(); });
-        document.getElementById('btn-reset-elim')?.addEventListener('click', () => { state.eliminateCustomized = false; clampSetupCounts(); render(); });
-
-        document.getElementById('btn-suggest-pair').addEventListener('click', () => {
-          const [w1, w2] = drawWordPair();
-          state.majorityWord = w1;
-          state.minorityWord = w2;
-          state.blindPairActive = false;
-          state.showWordsInSetup = true;
+        document.getElementById('gm-skip-turn')?.addEventListener('click', () => {
+          gm.clues.push({ round: gm.clueRoundIndex, playerId: activePlayer.id, text: '(skipped)' });
+          gm.clueTurnIndex += 1;
+          broadcastStates();
           render();
         });
 
-        document.getElementById('btn-blind-pair').addEventListener('click', () => {
-          const [w1, w2] = drawWordPair();
-          state.majorityWord = w1;
-          state.minorityWord = w2;
-          state.blindPairActive = true;
-          state.showWordsInSetup = false;
+        document.getElementById('gm-open-vote')?.addEventListener('click', () => {
+          gm.ballots = {};
+          gm.phase = 'vote';
+          broadcastStates();
           render();
         });
 
-        document.getElementById('btn-clear-blind')?.addEventListener('click', () => {
-          state.blindPairActive = false;
-          state.majorityWord = '';
-          state.minorityWord = '';
+        document.getElementById('gm-more-clues')?.addEventListener('click', () => {
+          gm.clueRoundIndex += 1;
+          gm.clueTurnIndex = 0;
+          broadcastStates();
           render();
         });
 
-        document.getElementById('majority-word-input')?.addEventListener('input', (e) => { state.majorityWord = e.target.value; });
-        document.getElementById('minority-word-input')?.addEventListener('input', (e) => { state.minorityWord = e.target.value; });
-        document.getElementById('toggle-show-words')?.addEventListener('change', (e) => { state.showWordsInSetup = e.target.checked; render(); });
-
-        document.getElementById('btn-deal-words').addEventListener('click', () => {
-          const res = dealRound();
-          if (!res.ok) {
-            const errEl = document.getElementById('setup-error');
-            errEl.textContent = res.error;
-            errEl.classList.remove('hidden');
-            return;
-          }
+        document.getElementById('gm-toggle-overview').addEventListener('click', () => {
+          gm.showSecretOverview = !gm.showSecretOverview;
           render();
         });
       }
 
-      function renderDeal(container) {
-        if (state.activeRevealPlayerId !== null) {
-          const player = getPlayer(state.activeRevealPlayerId);
-          const assignment = state.assignments[player.id];
-          container.innerHTML = `
-            <section class="phase-enter">
-              <div class="card" style="max-width:440px;margin:0 auto;text-align:center;padding:28px 24px;">
-                <div style="display:flex;justify-content:center;margin-bottom:12px;">${avatarBadge(player, 48, 16)}</div>
-                <p class="eyebrow" style="margin:0;">Private Word Reveal</p>
-                <h2 style="font-size:22px;margin-top:4px;">${escapeHtml(player.name)}</h2>
-                ${!state.revealWordVisible
-                  ? `<p class="text-xs text-muted" style="margin:10px 0 24px;">Pass the device to <strong>${escapeHtml(player.name)}</strong>. Make sure no one else can see the screen.</p>
-                     <div class="stack-sm">
-                       <button id="btn-show-secret" type="button" class="btn btn-primary btn-full">Reveal My Secret Word</button>
-                       <button id="btn-cancel-reveal" type="button" class="btn btn-ghost btn-sm" style="width:100%;">Back to player list</button>
-                     </div>`
-                  : `<div class="subtle-box secret-word-box">
-                       <p class="eyebrow" style="margin:0;">Your Secret Word</p>
-                       <p class="secret-word-text">${escapeHtml(assignment.word)}</p>
-                     </div>
-                     <p class="text-xs text-muted" style="margin:0 0 22px;">Memorize your word. You do not know if you are in the majority or minority.</p>
-                     <button id="btn-hide-secret" type="button" class="btn btn-primary btn-full">Got It — Hide &amp; Pass</button>`}
-              </div>
-            </section>
-          `;
-          if (!state.revealWordVisible) {
-            document.getElementById('btn-show-secret').addEventListener('click', () => {
-              state.revealWordVisible = true;
-              state.assignments[player.id].viewed = true;
-              render();
-            });
-            document.getElementById('btn-cancel-reveal').addEventListener('click', () => {
-              state.activeRevealPlayerId = null;
-              render();
-            });
-          } else {
-            document.getElementById('btn-hide-secret').addEventListener('click', () => {
-              state.activeRevealPlayerId = null;
-              state.revealWordVisible = false;
-              render();
-            });
-          }
-          return;
-        }
-
-        const viewedCount = state.players.filter((p) => state.assignments[p.id].viewed).length;
-        const allViewed = viewedCount === state.players.length;
-        const cards = state.players.map((p) => {
-          const viewed = state.assignments[p.id].viewed;
+      function renderGmVote(container) {
+        const votedCount = Object.keys(gm.ballots).length;
+        const allVoted = votedCount === gm.players.length;
+        const statusCards = gm.players.map((p) => {
+          const done = Boolean(gm.ballots[p.id]);
           return `
-            <button type="button" data-reveal-player="${p.id}" class="interactive-card row-between" style="padding:14px;">
+            <div class="subtle-box row-between" style="padding:11px 13px;">
               <div class="row">
-                ${avatarBadge(p, 36, 12)}
-                <div style="min-width:0;">
-                  <p class="text-sm truncate" style="margin:0;font-weight:600;">${escapeHtml(p.name)}</p>
-                  <p class="text-xs ${viewed ? 'text-success' : 'text-muted'}" style="margin:2px 0 0;">${viewed ? 'Word viewed (tap to re-check)' : 'Tap to see secret word'}</p>
-                </div>
+                ${avatarBadge(p, 30, 11)}
+                <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(p.name)}</span>
               </div>
-              <span class="pill ${viewed ? 'tint-success' : 'pill-subtle'}">${viewed ? 'Ready' : 'Hidden'}</span>
-            </button>
+              <span class="pill ${done ? 'tint-success' : 'pill-subtle'}">${done ? 'Voted ✓' : 'Voting...'}</span>
+            </div>
           `;
         }).join('');
 
@@ -1473,456 +2499,142 @@
             <div class="card stack-md">
               <div class="row-between">
                 <div>
-                  <h2>Secret Word Reveal</h2>
-                  <p class="text-xs text-muted" style="margin:3px 0 0;">Each player taps their name privately to see their assigned word.</p>
+                  <h2>Secret Voting in Progress</h2>
+                  <p class="text-xs text-muted" style="margin:3px 0 0;">Each player is selecting <strong>${gm.eliminateCount}</strong> ${gm.eliminateCount === 1 ? 'suspect' : 'suspects'} on their own device.</p>
                 </div>
-                <span class="pill pill-subtle mono tabular">${viewedCount} / ${state.players.length} ready</span>
+                <span class="pill pill-subtle mono tabular">${votedCount} / ${gm.players.length} voted</span>
               </div>
-              <div class="grid-2">${cards}</div>
+
+              <div class="grid-2">${statusCards}</div>
+
+              <div class="row-between">
+                <p class="text-xs text-muted" style="margin:0;">${allVoted ? 'All ballots are sealed and ready to tally!' : 'Wait for all players (or tally early if someone disconnected).'}</p>
+                <button id="gm-tally-btn" type="button" ${votedCount === 0 ? 'disabled' : ''} class="btn btn-primary btn-md">
+                  ${allVoted ? 'Tally Votes & Reveal →' : 'Close & Tally Now →'}
+                </button>
+              </div>
             </div>
-            <div class="row-between">
-              <p class="text-xs text-muted" style="margin:0;">${allViewed ? 'Everyone has seen their word. Ready for clues!' : 'Waiting for all players to view their secret word.'}</p>
-              <button id="btn-start-clues" type="button" ${allViewed ? '' : 'disabled'} class="btn btn-primary btn-md">Begin Clue Round &rarr;</button>
-            </div>
-          </section>
-        `;
-
-        container.querySelectorAll('[data-reveal-player]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            state.activeRevealPlayerId = Number(btn.dataset.revealPlayer);
-            state.revealWordVisible = false;
-            render();
-          });
-        });
-        document.getElementById('btn-start-clues').addEventListener('click', () => {
-          state.phase = 'clues';
-          state.clueTurnIndex = 0;
-          state.clueRoundIndex = 1;
-          render();
-        });
-      }
-
-      function renderClues(container) {
-        const roundComplete = state.clueTurnIndex >= state.clueOrder.length;
-        const activePlayer = roundComplete ? null : getPlayer(state.clueOrder[state.clueTurnIndex]);
-
-        container.innerHTML = `
-          <section class="phase-enter stack">
-            ${!roundComplete
-              ? `<div class="card stack-md">
-                  <div class="row-between">
-                    <div class="row">
-                      ${avatarBadge(activePlayer, 40, 14)}
-                      <div style="min-width:0;">
-                        <p class="eyebrow" style="margin:0;">Clue Round ${state.clueRoundIndex} &middot; Turn ${state.clueTurnIndex + 1} of ${state.clueOrder.length}</p>
-                        <h2 class="truncate" style="margin-top:2px;">${escapeHtml(activePlayer.name)}'s Clue</h2>
-                      </div>
-                    </div>
-                    <button id="btn-peek-word" type="button" class="btn btn-ghost btn-sm">Forgot word?</button>
-                  </div>
-
-                  <div>
-                    <p class="text-xs text-muted" style="margin:0 0 10px;">Give a word or short phrase signaling your secret word without stating it directly.</p>
-                    <form id="clue-form" class="form-inline stack-mobile">
-                      <label for="clue-input" class="sr-only">Enter clue</label>
-                      <input id="clue-input" type="text" maxlength="60" autocomplete="off" placeholder="Type ${escapeHtml(activePlayer.name)}'s clue..." class="input" />
-                      <button type="submit" class="btn btn-primary btn-md" style="flex-shrink:0;">Submit Clue</button>
-                    </form>
-                    <p id="clue-error" class="text-xs text-error hidden" style="margin:8px 0 0;" role="alert"></p>
-                    <div id="clue-exact-warning" class="banner tint-warning row-between hidden" style="margin-top:10px;">
-                      <span>Heads up — your clue appears to contain your exact secret word!</span>
-                      <button id="btn-force-clue" type="button" class="btn btn-secondary btn-sm">Submit anyway</button>
-                    </div>
-                  </div>
-                </div>`
-              : `<div class="card stack-md">
-                  <div>
-                    <p class="eyebrow text-success" style="margin:0;">All Clues Submitted</p>
-                    <h2 style="margin-top:4px;">Discuss &amp; Prepare to Vote</h2>
-                    <p class="text-xs text-muted" style="margin:6px 0 0;">Review everyone's clues below. When ready, vote out ${state.eliminateCount} ${state.eliminateCount === 1 ? 'player' : 'players'} — or play another clue round.</p>
-                  </div>
-                  <div class="row-wrap">
-                    <button id="btn-go-vote" type="button" class="btn btn-primary btn-md">Proceed to Voting &rarr;</button>
-                    <button id="btn-extra-clue-round" type="button" class="btn btn-secondary btn-md">+ Play Clue Round ${state.clueRoundIndex + 1}</button>
-                  </div>
-                </div>`}
 
             <div class="card stack-sm">
-              <div class="row-between">
-                <h3>Clue Board</h3>
-                <span class="text-xs text-muted tabular">${state.clues.length} submitted</span>
-              </div>
-              ${renderClueBoardHtml()}
+              <h3>Clue Board</h3>
+              ${renderClueBoardHtml(gm.players, gm.clueOrder, gm.clues, true)}
             </div>
           </section>
         `;
 
-        if (!roundComplete) {
-          const input = document.getElementById('clue-input');
-          const errEl = document.getElementById('clue-error');
-          const warnEl = document.getElementById('clue-exact-warning');
-          input.focus();
-
-          function commitClue(text) {
-            state.clues.push({ round: state.clueRoundIndex, playerId: activePlayer.id, text });
-            state.clueTurnIndex += 1;
-            render();
-          }
-
-          document.getElementById('clue-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const text = input.value.trim();
-            if (!text) {
-              errEl.textContent = 'Please enter a clue before submitting.';
-              errEl.classList.remove('hidden');
-              return;
-            }
-            errEl.classList.add('hidden');
-            const secret = state.assignments[activePlayer.id].word.toLowerCase();
-            if (text.toLowerCase().includes(secret)) {
-              warnEl.classList.remove('hidden');
-              document.getElementById('btn-force-clue').onclick = () => commitClue(text);
-              return;
-            }
-            commitClue(text);
-          });
-
-          document.getElementById('btn-peek-word').addEventListener('click', () => {
-            const secret = state.assignments[activePlayer.id].word;
-            openModal(`${activePlayer.name}'s Secret Word`, `
-              <div id="peek-step-1">
-                <p class="text-xs text-muted" style="margin:0 0 16px;">Make sure only <strong>${escapeHtml(activePlayer.name)}</strong> is looking at the screen.</p>
-                <button id="btn-peek-confirm" type="button" class="btn btn-primary btn-full">Reveal Word</button>
-              </div>
-              <div id="peek-step-2" class="hidden" style="text-align:center;">
-                <div class="subtle-box" style="padding:22px 14px;margin-bottom:16px;">
-                  <p style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(secret)}</p>
-                </div>
-                <button id="btn-peek-done" type="button" class="btn btn-secondary btn-full">Hide Word</button>
-              </div>
-            `);
-            document.getElementById('btn-peek-confirm').addEventListener('click', () => {
-              document.getElementById('peek-step-1').classList.add('hidden');
-              document.getElementById('peek-step-2').classList.remove('hidden');
-            });
-            document.getElementById('btn-peek-done').addEventListener('click', closeModal);
-          });
-        } else {
-          document.getElementById('btn-go-vote').addEventListener('click', beginVoting);
-          document.getElementById('btn-extra-clue-round').addEventListener('click', () => {
-            state.clueRoundIndex += 1;
-            state.clueTurnIndex = 0;
-            render();
-          });
-        }
+        document.getElementById('gm-tally-btn').addEventListener('click', () => gmTallyBallots(false));
       }
 
-      function renderVote(container) {
-        const k = state.eliminateCount;
+      function renderGmTiebreak(container) {
+        const tb = gm.tiebreak;
+        const runoffCount = Object.keys(tb.runoffBallots).length;
+        const allRunoff = runoffCount === gm.players.length;
+        const remaining = tb.slotsRemaining;
 
-        if (state.tiebreak) {
-          const tb = state.tiebreak;
-          const remaining = tb.slotsRemaining;
-          const canConfirm = state.draftVoteSelection.length === remaining;
-          const tiedCards = tb.tiedCandidates.map((id) => {
-            const p = getPlayer(id);
-            const selected = state.draftVoteSelection.includes(id);
-            return `
-              <button type="button" data-tie-pick="${id}" class="interactive-card ${selected ? 'eliminated-ring' : ''} row-between" style="padding:13px;">
-                <div class="row">
-                  ${avatarBadge(p, 34, 12)}
-                  <div style="min-width:0;">
-                    <p class="text-sm truncate" style="margin:0;font-weight:600;">${escapeHtml(p.name)}</p>
-                    <p class="text-xs text-muted tabular" style="margin:2px 0 0;">${tb.tallies[id]} ${tb.tallies[id] === 1 ? 'vote' : 'votes'}</p>
-                  </div>
-                </div>
-                <span class="pill ${selected ? 'tint-error' : 'pill-subtle'}">${selected ? 'Eliminate' : 'Select'}</span>
-              </button>
-            `;
-          }).join('');
-
-          container.innerHTML = `
-            <section class="phase-enter stack">
-              <div class="card stack-md">
-                <div class="banner tint-warning"><strong>Vote Tie Detected:</strong> Choose ${remaining} ${remaining === 1 ? 'player' : 'players'} among the tied suspects to eliminate.</div>
+        const tiedCards = tb.tiedCandidates.map((id) => {
+          const p = gmGetPlayer(id);
+          const picked = tb.draftConsensus.includes(id);
+          return `
+            <button type="button" data-gm-tie="${id}" class="interactive-card ${picked ? 'eliminated-ring' : ''} row-between" style="padding:12px 14px;">
+              <div class="row">
+                ${avatarBadge(p, 32, 12)}
                 <div>
-                  <h2>Tie-Breaker Runoff</h2>
-                  <p class="text-xs text-muted" style="margin:3px 0 0;">Select ${remaining} tied ${remaining === 1 ? 'candidate' : 'candidates'} to finalize eliminations.</p>
-                </div>
-                ${tb.lockedEliminated.length ? `<div class="subtle-box text-xs" style="padding:10px 13px;"><span class="text-muted">Already voted out: </span><strong>${tb.lockedEliminated.map((id) => escapeHtml(getPlayer(id).name)).join(', ')}</strong></div>` : ''}
-                <div class="grid-2">${tiedCards}</div>
-                <div style="display:flex;justify-content:flex-end;">
-                  <button id="btn-confirm-tiebreak" type="button" ${canConfirm ? '' : 'disabled'} class="btn btn-primary btn-md">Confirm Elimination &amp; Reveal &rarr;</button>
+                  <p class="text-sm" style="margin:0;font-weight:600;">${escapeHtml(p.name)}</p>
+                  <p class="text-xs text-muted tabular" style="margin:0;">${tb.tallies[id] ?? 0} initial votes</p>
                 </div>
               </div>
-              <div class="card stack-sm">
-                <h3>Clue Reference</h3>
-                ${renderClueBoardHtml(true)}
-              </div>
-            </section>
+              <span class="pill ${picked ? 'tint-error' : 'pill-subtle'}">${picked ? 'Eliminate' : 'Tied'}</span>
+            </button>
           `;
-
-          container.querySelectorAll('[data-tie-pick]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = Number(btn.dataset.tiePick);
-              if (state.draftVoteSelection.includes(id)) {
-                state.draftVoteSelection = state.draftVoteSelection.filter((x) => x !== id);
-              } else if (state.draftVoteSelection.length < remaining) {
-                state.draftVoteSelection.push(id);
-              } else if (remaining === 1) {
-                state.draftVoteSelection = [id];
-              }
-              render();
-            });
-          });
-          document.getElementById('btn-confirm-tiebreak').addEventListener('click', () => {
-            if (state.draftVoteSelection.length !== remaining) return;
-            finalizeRound([...tb.lockedEliminated, ...state.draftVoteSelection], tb.tallies);
-          });
-          return;
-        }
-
-        const votedCount = Object.keys(state.ballots).length;
-        const allVoted = votedCount === state.players.length;
-        let votingPanelHtml = '';
-
-        if (state.voteMode === 'private') {
-          if (allVoted) {
-            votingPanelHtml = `
-              <div class="subtle-box" style="padding:26px 18px;text-align:center;">
-                <p class="eyebrow text-success" style="margin:0;">All ${state.players.length} Ballots Sealed</p>
-                <h3 style="font-size:18px;margin-top:6px;">Ready to Tally Votes</h3>
-                <p class="text-xs text-muted" style="margin:6px auto 18px;max-width:360px;">The top ${k} ${k === 1 ? 'player' : 'players'} with the most votes will be eliminated and everyone's group will be revealed.</p>
-                <button id="btn-tally-votes" type="button" class="btn btn-primary btn-md">Tally Votes &amp; Reveal Results &rarr;</button>
-              </div>
-            `;
-          } else {
-            const voter = getPlayer(state.activeVoterId);
-            const voterPills = state.players.map((p) => {
-              const done = Boolean(state.ballots[p.id]);
-              const active = p.id === state.activeVoterId;
-              const cls = done ? 'tint-success' : active ? 'tint-primary' : 'pill-subtle';
-              return `<button type="button" data-select-voter="${p.id}" ${done ? 'disabled' : ''} class="pill ${cls}" style="border:none;cursor:${done ? 'default' : 'pointer'};">${escapeHtml(p.name)}${done ? ' &#10003;' : ''}</button>`;
-            }).join('');
-
-            if (!state.voterCurtainOpen) {
-              votingPanelHtml = `
-                <div class="stack-md">
-                  <div class="row-wrap">${voterPills}</div>
-                  <div class="subtle-box" style="padding:24px 18px;text-align:center;max-width:420px;margin:0 auto;width:100%;">
-                    <div style="display:flex;justify-content:center;margin-bottom:10px;">${avatarBadge(voter, 44, 15)}</div>
-                    <p class="eyebrow" style="margin:0;">Next Ballot (${votedCount + 1} of ${state.players.length})</p>
-                    <h3 style="font-size:19px;margin-top:4px;">${escapeHtml(voter.name)}</h3>
-                    <p class="text-xs text-muted" style="margin:8px 0 18px;">Pass the device to <strong>${escapeHtml(voter.name)}</strong> to privately vote for ${k} ${k === 1 ? 'suspect' : 'suspects'}.</p>
-                    <button id="btn-open-ballot" type="button" class="btn btn-primary btn-full">Open ${escapeHtml(voter.name)}'s Ballot</button>
-                  </div>
-                </div>
-              `;
-            } else {
-              const candidates = state.players.filter((p) => p.id !== voter.id);
-              const candidateCards = candidates.map((p) => {
-                const picked = state.draftVoteSelection.includes(p.id);
-                return `
-                  <button type="button" data-vote-candidate="${p.id}" class="interactive-card ${picked ? 'selected-ring' : ''} row-between" style="padding:12px 13px;">
-                    <div class="row">
-                      ${avatarBadge(p, 32, 12)}
-                      <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(p.name)}</span>
-                    </div>
-                    <span class="pill ${picked ? 'tint-primary' : 'pill-subtle'}">${picked ? 'Selected' : 'Vote'}</span>
-                  </button>
-                `;
-              }).join('');
-
-              votingPanelHtml = `
-                <div class="stack-md">
-                  <div class="row-between">
-                    <div class="row">
-                      ${avatarBadge(voter, 34, 12)}
-                      <div>
-                        <p class="text-sm" style="margin:0;font-weight:700;">${escapeHtml(voter.name)}'s Private Ballot</p>
-                        <p class="text-xs text-muted" style="margin:0;">Select ${k} ${k === 1 ? 'player' : 'players'} you believe ${k === 1 ? 'is' : 'are'} in the minority.</p>
-                      </div>
-                    </div>
-                    <span class="pill pill-subtle mono tabular">${state.draftVoteSelection.length} / ${k}</span>
-                  </div>
-                  <div class="grid-2">${candidateCards}</div>
-                  <div class="row-between">
-                    <button id="btn-cancel-ballot" type="button" class="btn btn-ghost btn-sm">Back</button>
-                    <button id="btn-lock-ballot" type="button" ${state.draftVoteSelection.length === k ? '' : 'disabled'} class="btn btn-primary btn-md">Lock In Vote &rarr;</button>
-                  </div>
-                </div>
-              `;
-            }
-          }
-        } else {
-          const candidateCards = state.players.map((p) => {
-            const picked = state.draftVoteSelection.includes(p.id);
-            return `
-              <button type="button" data-open-pick="${p.id}" class="interactive-card ${picked ? 'eliminated-ring' : ''} row-between" style="padding:12px 13px;">
-                <div class="row">
-                  ${avatarBadge(p, 32, 12)}
-                  <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(p.name)}</span>
-                </div>
-                <span class="pill ${picked ? 'tint-error' : 'pill-subtle'}">${picked ? 'Vote Out' : 'Safe'}</span>
-              </button>
-            `;
-          }).join('');
-
-          votingPanelHtml = `
-            <div class="stack-md">
-              <div class="row-between">
-                <p class="text-xs text-muted" style="margin:0;">Vote out loud as a group, then select the <strong>${k}</strong> ${k === 1 ? 'player' : 'players'} eliminated by consensus.</p>
-                <span class="pill pill-subtle mono tabular">${state.draftVoteSelection.length} / ${k} selected</span>
-              </div>
-              <div class="grid-2">${candidateCards}</div>
-              <div style="display:flex;justify-content:flex-end;">
-                <button id="btn-confirm-open-vote" type="button" ${state.draftVoteSelection.length === k ? '' : 'disabled'} class="btn btn-primary btn-md">Confirm Eliminations &amp; Reveal &rarr;</button>
-              </div>
-            </div>
-          `;
-        }
+        }).join('');
 
         container.innerHTML = `
           <section class="phase-enter stack">
             <div class="card stack-md">
-              <div class="row-between">
-                <div>
-                  <h2>Elimination Vote</h2>
-                  <p class="text-xs text-muted" style="margin:3px 0 0;">Vote out <strong style="color:var(--fg);">${k} ${k === 1 ? 'player' : 'players'}</strong> &middot; ${state.minorityCount} minority ${state.minorityCount === 1 ? 'player is' : 'players are'} hidden among ${state.players.length}.</p>
-                </div>
-                <div class="segmented" role="tablist" aria-label="Voting method">
-                  <button id="mode-private" type="button" role="tab" aria-selected="${state.voteMode === 'private'}" class="${state.voteMode === 'private' ? 'active' : ''}">Private Ballot</button>
-                  <button id="mode-open" type="button" role="tab" aria-selected="${state.voteMode === 'open'}" class="${state.voteMode === 'open' ? 'active' : ''}">Open Table</button>
-                </div>
+              <div class="banner tint-warning">
+                <strong>Vote Tie!</strong> Players now see a Runoff Ballot on their phones to choose ${remaining} ${remaining === 1 ? 'player' : 'players'} among the tied suspects — or tap suspects below to resolve by group consensus.
               </div>
-              ${votingPanelHtml}
-            </div>
 
-            <div class="card stack-sm">
               <div class="row-between">
-                <h3>Clue Board Reference</h3>
-                <span class="text-xs text-muted">${state.clueRoundIndex} ${state.clueRoundIndex === 1 ? 'round' : 'rounds'} of clues</span>
+                <h3>Tie-Breaker Runoff</h3>
+                <span class="pill pill-subtle mono tabular">${runoffCount} / ${gm.players.length} runoff votes</span>
               </div>
-              ${renderClueBoardHtml(true)}
+
+              ${tb.lockedEliminated.length
+                ? `<div class="subtle-box text-xs" style="padding:10px 13px;"><span class="text-muted">Already eliminated: </span><strong>${tb.lockedEliminated.map((id) => escapeHtml(gmGetPlayer(id).name)).join(', ')}</strong></div>`
+                : ''}
+
+              <div class="grid-2">${tiedCards}</div>
+
+              <div class="row-between">
+                <button id="gm-consensus-btn" type="button" ${tb.draftConsensus.length === remaining ? '' : 'disabled'} class="btn btn-secondary btn-sm">
+                  Eliminate Selected (${tb.draftConsensus.length}/${remaining})
+                </button>
+                <button id="gm-tally-runoff" type="button" ${runoffCount === 0 ? 'disabled' : ''} class="btn btn-primary btn-md">
+                  ${allRunoff ? 'Tally Runoff & Reveal →' : 'Tally Runoff Now →'}
+                </button>
+              </div>
             </div>
           </section>
         `;
 
-        document.getElementById('mode-private').addEventListener('click', () => {
-          if (state.voteMode === 'private') return;
-          state.voteMode = 'private';
-          state.draftVoteSelection = [];
-          state.voterCurtainOpen = false;
-          render();
+        container.querySelectorAll('[data-gm-tie]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = Number(btn.dataset.gmTie);
+            if (tb.draftConsensus.includes(id)) {
+              tb.draftConsensus = tb.draftConsensus.filter((x) => x !== id);
+            } else if (tb.draftConsensus.length < remaining) {
+              tb.draftConsensus.push(id);
+            } else if (remaining === 1) {
+              tb.draftConsensus = [id];
+            }
+            render();
+          });
         });
 
-        document.getElementById('mode-open').addEventListener('click', () => {
-          if (state.voteMode === 'open') return;
-          state.voteMode = 'open';
-          state.draftVoteSelection = [];
-          render();
+        document.getElementById('gm-consensus-btn').addEventListener('click', () => {
+          if (tb.draftConsensus.length !== remaining) return;
+          gmFinalizeRound([...tb.lockedEliminated, ...tb.draftConsensus], tb.tallies);
         });
 
-        if (state.voteMode === 'private') {
-          if (allVoted) {
-            document.getElementById('btn-tally-votes').addEventListener('click', tallyPrivateBallots);
-          } else if (!state.voterCurtainOpen) {
-            container.querySelectorAll('[data-select-voter]').forEach((btn) => {
-              btn.addEventListener('click', () => {
-                const id = Number(btn.dataset.selectVoter);
-                if (!state.ballots[id]) {
-                  state.activeVoterId = id;
-                  state.draftVoteSelection = [];
-                  render();
-                }
-              });
-            });
-            document.getElementById('btn-open-ballot').addEventListener('click', () => {
-              state.voterCurtainOpen = true;
-              state.draftVoteSelection = [];
-              render();
-            });
-          } else {
-            container.querySelectorAll('[data-vote-candidate]').forEach((btn) => {
-              btn.addEventListener('click', () => {
-                const id = Number(btn.dataset.voteCandidate);
-                if (state.draftVoteSelection.includes(id)) {
-                  state.draftVoteSelection = state.draftVoteSelection.filter((x) => x !== id);
-                } else if (state.draftVoteSelection.length < k) {
-                  state.draftVoteSelection.push(id);
-                } else if (k === 1) {
-                  state.draftVoteSelection = [id];
-                }
-                render();
-              });
-            });
-            document.getElementById('btn-cancel-ballot').addEventListener('click', () => {
-              state.voterCurtainOpen = false;
-              state.draftVoteSelection = [];
-              render();
-            });
-            document.getElementById('btn-lock-ballot').addEventListener('click', () => {
-              if (state.draftVoteSelection.length !== k) return;
-              state.ballots[state.activeVoterId] = state.draftVoteSelection.slice();
-              state.draftVoteSelection = [];
-              state.voterCurtainOpen = false;
-              const nextUnvoted = state.players.find((p) => !state.ballots[p.id]);
-              state.activeVoterId = nextUnvoted ? nextUnvoted.id : null;
-              render();
-            });
-          }
-        } else {
-          container.querySelectorAll('[data-open-pick]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-              const id = Number(btn.dataset.openPick);
-              if (state.draftVoteSelection.includes(id)) {
-                state.draftVoteSelection = state.draftVoteSelection.filter((x) => x !== id);
-              } else if (state.draftVoteSelection.length < k) {
-                state.draftVoteSelection.push(id);
-              } else if (k === 1) {
-                state.draftVoteSelection = [id];
-              }
-              render();
-            });
-          });
-          document.getElementById('btn-confirm-open-vote').addEventListener('click', () => {
-            if (state.draftVoteSelection.length !== k) return;
-            finalizeRound(state.draftVoteSelection.slice(), {});
-          });
-        }
+        document.getElementById('gm-tally-runoff').addEventListener('click', () => gmTallyBallots(true));
       }
 
-      function renderResults(container) {
-        const isMinorityWin = state.winner === 'minority';
-        const eliminatedSet = new Set(state.eliminatedIds);
-        const hasTallies = Object.keys(state.voteTallies).length > 0;
-        const survivingMinNames = state.survivingMinorityIds.map((id) => getPlayer(id)?.name).filter(Boolean);
+      function renderResultsShared(container, opts) {
+        const {
+          roundNumber, winner, majorityWord, minorityWord,
+          players, assignmentsMap, clues, eliminatedIds, survivingMinorityIds,
+          voteTallies, yourGroup, isGm
+        } = opts;
 
-        const summaryLine = isMinorityWin
-          ? `${survivingMinNames.length} of ${state.minorityCount} minority ${state.minorityCount === 1 ? 'player' : 'players'} (${survivingMinNames.join(', ')}) survived the vote.`
-          : 'Every minority player was caught and eliminated in the vote.';
+        const isMinWin = winner === 'minority';
+        const elimSet = new Set(eliminatedIds);
+        const survivingNames = survivingMinorityIds
+          .map((id) => players.find((p) => p.id === id)?.name)
+          .filter(Boolean);
+
+        const summary = isMinWin
+          ? `${survivingNames.length} minority ${survivingNames.length === 1 ? 'player' : 'players'} (${survivingNames.join(', ')}) survived the vote.`
+          : 'Every minority player was eliminated in the vote.';
 
         const cluesByPlayer = {};
-        state.clues.forEach((c) => {
+        clues.forEach((c) => {
           if (!cluesByPlayer[c.playerId]) cluesByPlayer[c.playerId] = [];
           cluesByPlayer[c.playerId].push(c.text);
         });
 
-        const orderedPlayers = state.players.slice().sort((a, b) => {
-          const aMin = state.assignments[a.id].group === 'minority' ? 0 : 1;
-          const bMin = state.assignments[b.id].group === 'minority' ? 0 : 1;
+        const ordered = players.slice().sort((a, b) => {
+          const aMin = assignmentsMap(a) === 'minority' ? 0 : 1;
+          const bMin = assignmentsMap(b) === 'minority' ? 0 : 1;
           if (aMin !== bMin) return aMin - bMin;
-          const aElim = eliminatedSet.has(a.id) ? 0 : 1;
-          const bElim = eliminatedSet.has(b.id) ? 0 : 1;
-          return aElim - bElim;
+          return (elimSet.has(a.id) ? 0 : 1) - (elimSet.has(b.id) ? 0 : 1);
         });
 
-        const breakdownCards = orderedPlayers.map((p) => {
-          const info = state.assignments[p.id];
-          const isMin = info.group === 'minority';
-          const isElim = eliminatedSet.has(p.id);
+        const breakdownCards = ordered.map((p) => {
+          const isMin = assignmentsMap(p) === 'minority';
+          const isElim = elimSet.has(p.id);
           const pClues = cluesByPlayer[p.id] || [];
-          const votes = hasTallies ? state.voteTallies[p.id] ?? 0 : null;
+          const votes = voteTallies(p);
           return `
             <div class="subtle-box ${isElim ? 'eliminated-ring' : ''} row-between" style="padding:12px 14px;">
               <div class="row">
@@ -1936,27 +2648,32 @@
                 </div>
               </div>
               <div class="row" style="flex-shrink:0;">
-                ${votes !== null ? `<span class="mono text-xs text-muted tabular">${votes} ${votes === 1 ? 'vote' : 'votes'}</span>` : ''}
+                <span class="mono text-xs text-muted tabular">${votes} ${votes === 1 ? 'vote' : 'votes'}</span>
                 <span class="pill ${isElim ? 'tint-error' : 'tint-success'}">${isElim ? 'Voted Out' : 'Survived'}</span>
               </div>
             </div>
           `;
         }).join('');
 
+        const personalOutcome = !isGm && yourGroup
+          ? `<p class="pill ${yourGroup === winner ? 'tint-success' : 'tint-error'}" style="margin:0 0 8px;">${yourGroup === winner ? 'You Won This Round!' : 'Your Team Lost This Round'} (You were ${yourGroup === 'minority' ? 'Minority' : 'Majority'})</p>`
+          : `<span class="pill ${isMinWin ? 'tint-minority' : 'tint-majority'}" style="margin-bottom:10px;">Round ${roundNumber} Complete</span>`;
+
         container.innerHTML = `
           <section class="phase-enter stack">
             <div class="card" style="text-align:center;">
-              <span class="pill ${isMinorityWin ? 'tint-minority' : 'tint-majority'}" style="margin-bottom:10px;">Round ${state.roundNumber} Complete</span>
-              <h2 style="font-size:28px;">${isMinorityWin ? 'Minority Wins' : 'Majority Wins'}</h2>
-              <p class="text-sm text-muted" style="margin:6px auto 0;max-width:440px;">${escapeHtml(summaryLine)}</p>
+              <div>${personalOutcome}</div>
+              <h2 style="font-size:28px;margin-top:4px;">${isMinWin ? 'Minority Wins' : 'Majority Wins'}</h2>
+              <p class="text-sm text-muted" style="margin:6px auto 0;max-width:440px;">${escapeHtml(summary)}</p>
+
               <div class="grid-2" style="margin-top:20px;text-align:left;">
                 <div class="subtle-box" style="padding:14px 16px;">
                   <p class="eyebrow text-majority" style="margin:0;">Majority Word</p>
-                  <p style="margin:4px 0 0;font-size:20px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(state.majorityWord)}</p>
+                  <p style="margin:4px 0 0;font-size:20px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(majorityWord)}</p>
                 </div>
                 <div class="subtle-box" style="padding:14px 16px;">
                   <p class="eyebrow text-minority" style="margin:0;">Minority Word</p>
-                  <p style="margin:4px 0 0;font-size:20px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(state.minorityWord)}</p>
+                  <p style="margin:4px 0 0;font-size:20px;font-weight:800;letter-spacing:-0.02em;">${escapeHtml(minorityWord)}</p>
                 </div>
               </div>
             </div>
@@ -1964,53 +2681,398 @@
             <div class="card stack-sm">
               <div class="row-between">
                 <h3>Player Breakdown</h3>
-                <span class="text-xs text-muted">+1 win awarded to ${isMinorityWin ? 'Minority' : 'Majority'}</span>
+                <span class="text-xs text-muted">+1 win awarded to ${isMinWin ? 'Minority' : 'Majority'}</span>
               </div>
               <div class="stack-sm">${breakdownCards}</div>
             </div>
 
-            <div class="row-between">
-              <button id="btn-results-lobby" type="button" class="btn btn-secondary btn-md">Edit Players</button>
-              <button id="btn-next-round" type="button" class="btn btn-primary btn-md">Play Round ${state.roundNumber + 1} &rarr;</button>
-            </div>
+            ${isGm
+              ? `<div style="display:flex;justify-content:flex-end;">
+                  <button id="gm-next-round" type="button" class="btn btn-primary btn-md">Setup Round ${roundNumber + 1} &rarr;</button>
+                </div>`
+              : `<div class="subtle-box" style="padding:14px;text-align:center;">
+                  <p class="text-xs text-muted" style="margin:0;">Waiting for the Game Master to start Round ${roundNumber + 1}...</p>
+                </div>`}
           </section>
         `;
+      }
 
-        document.getElementById('btn-results-lobby').addEventListener('click', () => {
-          state.roundNumber += 1;
-          state.majorityWord = '';
-          state.minorityWord = '';
-          state.blindPairActive = false;
-          resetRoundState();
-          state.phase = 'lobby';
-          render();
+      function renderGmResults(container) {
+        renderResultsShared(container, {
+          roundNumber: gm.roundNumber,
+          winner: gm.winner,
+          majorityWord: gm.majorityWord.trim(),
+          minorityWord: gm.minorityWord.trim(),
+          players: gm.players,
+          assignmentsMap: (p) => gm.assignments[p.id]?.group,
+          clues: gm.clues,
+          eliminatedIds: gm.eliminatedIds,
+          survivingMinorityIds: gm.survivingMinorityIds,
+          voteTallies: (p) => gm.voteTallies[p.id] ?? 0,
+          yourGroup: null,
+          isGm: true
         });
+        document.getElementById('gm-next-round').addEventListener('click', gmPrepareNextRound);
+      }
 
-        document.getElementById('btn-next-round').addEventListener('click', () => {
-          state.roundNumber += 1;
-          state.majorityWord = '';
-          state.minorityWord = '';
-          state.blindPairActive = false;
-          state.showWordsInSetup = false;
-          resetRoundState();
-          clampSetupCounts();
-          state.phase = 'setup';
-          render();
+      // ============================================================
+      // PLAYER SCREENS
+      // ============================================================
+
+      function renderPlayerSecretWordBar(word) {
+        return `
+          <div class="subtle-box row-between" style="padding:10px 14px;">
+            <div class="row" style="gap:8px;">
+              <span class="eyebrow">Your Word</span>
+              <strong class="text-sm" style="letter-spacing:${playerClient.peekWordOpen ? '-0.01em' : '0.18em'};">
+                ${playerClient.peekWordOpen ? escapeHtml(word) : '••••••'}
+              </strong>
+            </div>
+            <button id="btn-toggle-peek" type="button" class="btn btn-secondary btn-sm">
+              ${playerClient.peekWordOpen ? 'Hide' : 'Peek'}
+            </button>
+          </div>
+        `;
+      }
+
+      function renderPlayerView(container) {
+        const v = playerClient.view;
+        if (!v) {
+          container.innerHTML = `<div class="card" style="text-align:center;padding:32px;"><p class="text-sm text-muted" style="margin:0;">Syncing with room...</p></div>`;
+          return;
+        }
+
+        const reconnectBanner = playerClient.status === 'reconnecting'
+          ? `<div class="banner tint-warning row-between">
+              <span>Connection to the Game Master dropped.</span>
+              <button id="btn-player-reconnect" type="button" class="btn btn-secondary btn-sm">Reconnect</button>
+            </div>`
+          : '';
+
+        if (v.phase === 'lobby') {
+          const cards = v.players.map((p) => `
+            <div class="subtle-box row-between" style="padding:10px 12px;">
+              <div class="row">
+                ${avatarBadge(p, 30, 11)}
+                <span class="text-sm truncate" style="font-weight:600;">
+                  ${escapeHtml(p.name)} ${p.id === v.yourPlayerId ? '<span class="text-xs text-muted">(You)</span>' : ''}
+                </span>
+              </div>
+              <span class="dot ${p.connected ? 'dot-online' : 'dot-off'}"></span>
+            </div>
+          `).join('');
+
+          container.innerHTML = `
+            <section class="phase-enter stack">
+              ${reconnectBanner}
+              <div class="card stack-md" style="text-align:center;">
+                <span class="pill tint-success" style="margin:0 auto;">Connected to Room ${escapeHtml(v.roomCode)}</span>
+                <div>
+                  <h2>Waiting for Game Master</h2>
+                  <p class="text-xs text-muted" style="margin:6px auto 0;max-width:380px;">
+                    The Game Master is setting up group sizes and secret words for Round ${v.roundNumber}. Your secret word will appear right here automatically.
+                  </p>
+                </div>
+              </div>
+
+              <div class="card stack-sm">
+                <div class="row-between">
+                  <h3>Players in Lobby</h3>
+                  <span class="pill pill-subtle mono tabular">${v.players.length}</span>
+                </div>
+                <div class="grid-2">${cards}</div>
+              </div>
+            </section>
+          `;
+        } else if (v.phase === 'deal') {
+          const me = v.players.find((p) => p.id === v.yourPlayerId);
+          const readyCount = v.players.filter((p) => p.ready).length;
+
+          container.innerHTML = `
+            <section class="phase-enter stack">
+              ${reconnectBanner}
+              <div class="card" style="max-width:460px;margin:0 auto;width:100%;text-align:center;">
+                <p class="eyebrow" style="margin:0;">Round ${v.roundNumber} · Private Screen</p>
+                <h2 style="margin-top:4px;">Your Secret Word</h2>
+
+                <div class="subtle-box secret-word-box" style="margin:18px 0;">
+                  ${playerClient.wordVisible
+                    ? `<p class="eyebrow" style="margin:0;">Memorize This Word</p>
+                       <p class="secret-word-text">${escapeHtml(v.yourWord)}</p>`
+                    : `<p class="text-sm text-muted" style="margin:0;">Tap below when no one else is looking at your screen.</p>`}
+                </div>
+
+                <p class="text-xs text-muted" style="margin:0 0 18px;">
+                  You do <strong>not</strong> know whether you are in the majority or minority.
+                </p>
+
+                <div class="stack-sm">
+                  <button id="btn-word-toggle" type="button" class="btn ${playerClient.wordVisible ? 'btn-secondary' : 'btn-primary'} btn-full">
+                    ${playerClient.wordVisible ? 'Hide Word' : 'Reveal My Secret Word'}
+                  </button>
+                  ${!me?.ready
+                    ? `<button id="btn-player-ready" type="button" ${playerClient.wordVisible ? '' : 'disabled'} class="btn btn-primary btn-full">
+                        I've Got It — Ready &rarr;
+                      </button>`
+                    : `<div class="banner tint-success">You're ready! Waiting for other players (${readyCount}/${v.players.length}) and the Game Master to begin clues...</div>`}
+                </div>
+              </div>
+            </section>
+          `;
+
+          document.getElementById('btn-word-toggle').addEventListener('click', () => {
+            playerClient.wordVisible = !playerClient.wordVisible;
+            render();
+          });
+          document.getElementById('btn-player-ready')?.addEventListener('click', () => {
+            playerSend({ type: 'ready' });
+          });
+        } else if (v.phase === 'clues') {
+          const roundComplete = v.clueTurnIndex >= v.clueOrder.length;
+          const activeId = roundComplete ? null : v.clueOrder[v.clueTurnIndex];
+          const isMyTurn = activeId === v.yourPlayerId;
+          const activePlayer = v.players.find((p) => p.id === activeId);
+
+          container.innerHTML = `
+            <section class="phase-enter stack">
+              ${reconnectBanner}
+              ${renderPlayerSecretWordBar(v.yourWord)}
+
+              <div class="card stack-md">
+                ${isMyTurn
+                  ? `<div>
+                      <p class="eyebrow text-primary" style="margin:0;color:var(--primary);">It's Your Turn · Clue Round ${v.clueRoundIndex}</p>
+                      <h2 style="margin-top:4px;">Submit Your Clue</h2>
+                      <p class="text-xs text-muted" style="margin:4px 0 0;">Signal your word to allies without giving it away completely.</p>
+                    </div>
+                    <form id="player-clue-form" class="form-inline stack-mobile">
+                      <label for="player-clue-input" class="sr-only">Your clue</label>
+                      <input id="player-clue-input" type="text" maxlength="60" autocomplete="off" value="${escapeHtml(playerClient.clueDraft)}" placeholder="Type a word or short phrase..." class="input" />
+                      <button type="submit" class="btn btn-primary btn-md" style="flex-shrink:0;">Send Clue</button>
+                    </form>
+                    <p id="player-clue-err" class="text-xs text-error hidden" style="margin:0;" role="alert"></p>
+                    ${playerClient.clueExactWarning
+                      ? `<div class="banner tint-warning row-between">
+                          <span>Heads up — that contains your exact secret word!</span>
+                          <button id="btn-player-force-clue" type="button" class="btn btn-secondary btn-sm">Send anyway</button>
+                        </div>`
+                      : ''}`
+                  : roundComplete
+                    ? `<div>
+                        <p class="eyebrow text-success" style="margin:0;">All Clues Submitted</p>
+                        <h2 style="margin-top:4px;">Discuss the Clues</h2>
+                        <p class="text-xs text-muted" style="margin:4px 0 0;">Waiting for the Game Master to open voting (or start another clue round).</p>
+                      </div>`
+                    : `<div class="row">
+                        ${activePlayer ? avatarBadge(activePlayer, 38, 13) : ''}
+                        <div>
+                          <p class="eyebrow" style="margin:0;">Clue Round ${v.clueRoundIndex} · Turn ${v.clueTurnIndex + 1} of ${v.clueOrder.length}</p>
+                          <h2 style="margin-top:2px;">Waiting for ${escapeHtml(activePlayer?.name || 'player')}...</h2>
+                        </div>
+                      </div>`}
+              </div>
+
+              <div class="card stack-sm">
+                <div class="row-between">
+                  <h3>Clue Board</h3>
+                  <span class="text-xs text-muted tabular">${v.clues.length} submitted</span>
+                </div>
+                ${renderClueBoardHtml(v.players, v.clueOrder, v.clues)}
+              </div>
+            </section>
+          `;
+
+          document.getElementById('btn-toggle-peek').addEventListener('click', () => {
+            playerClient.peekWordOpen = !playerClient.peekWordOpen;
+            render();
+          });
+
+          if (isMyTurn) {
+            const input = document.getElementById('player-clue-input');
+            const err = document.getElementById('player-clue-err');
+            input.focus();
+            input.addEventListener('input', (e) => { playerClient.clueDraft = e.target.value; });
+
+            document.getElementById('player-clue-form').addEventListener('submit', (e) => {
+              e.preventDefault();
+              const text = input.value.trim();
+              if (!text) {
+                err.textContent = 'Enter a clue before sending.';
+                err.classList.remove('hidden');
+                return;
+              }
+              err.classList.add('hidden');
+              if (!playerClient.clueExactWarning && v.yourWord && text.toLowerCase().includes(v.yourWord.toLowerCase())) {
+                playerClient.clueExactWarning = true;
+                render();
+                return;
+              }
+              playerClient.clueDraft = '';
+              playerClient.clueExactWarning = false;
+              playerSend({ type: 'submit-clue', text });
+            });
+
+            document.getElementById('btn-player-force-clue')?.addEventListener('click', () => {
+              const text = playerClient.clueDraft.trim();
+              if (!text) return;
+              playerClient.clueDraft = '';
+              playerClient.clueExactWarning = false;
+              playerSend({ type: 'submit-clue', text });
+            });
+          }
+        } else if (v.phase === 'vote' || v.phase === 'tiebreak') {
+          const isTiebreak = v.phase === 'tiebreak' && v.tiebreak;
+          const required = isTiebreak ? v.tiebreak.slotsRemaining : v.eliminateCount;
+          const candidates = isTiebreak
+            ? v.players.filter((p) => v.tiebreak.tiedCandidates.includes(p.id))
+            : v.players.filter((p) => p.id !== v.yourPlayerId);
+
+          const candidateCards = candidates.map((p) => {
+            const picked = playerClient.voteSelection.includes(p.id);
+            return `
+              <button type="button" data-p-vote="${p.id}" class="interactive-card ${picked ? 'selected-ring' : ''} row-between" style="padding:12px 14px;">
+                <div class="row">
+                  ${avatarBadge(p, 32, 12)}
+                  <span class="text-sm truncate" style="font-weight:600;">${escapeHtml(p.name)}</span>
+                </div>
+                <span class="pill ${picked ? 'tint-primary' : 'pill-subtle'}">${picked ? 'Selected' : 'Vote'}</span>
+              </button>
+            `;
+          }).join('');
+
+          container.innerHTML = `
+            <section class="phase-enter stack">
+              ${reconnectBanner}
+              ${renderPlayerSecretWordBar(v.yourWord)}
+
+              <div class="card stack-md">
+                ${isTiebreak
+                  ? `<div class="banner tint-warning"><strong>Tie-Breaker Runoff!</strong> Vote among the tied candidates to eliminate ${required} more ${required === 1 ? 'player' : 'players'}.</div>`
+                  : ''}
+
+                ${v.youHaveVoted
+                  ? `<div class="subtle-box" style="padding:24px 18px;text-align:center;">
+                      <p class="eyebrow text-success" style="margin:0;">Ballot Sealed ✓</p>
+                      <h2 style="margin-top:6px;">Waiting for Other Players</h2>
+                      <p class="text-xs text-muted" style="margin:6px 0 0;">${v.votedCount} of ${v.players.length} ballots cast. Results will appear once the Game Master tallies the votes.</p>
+                    </div>`
+                  : `<div class="row-between">
+                      <div>
+                        <h2>${isTiebreak ? 'Cast Runoff Ballot' : 'Cast Secret Ballot'}</h2>
+                        <p class="text-xs text-muted" style="margin:3px 0 0;">Select <strong>${required}</strong> ${required === 1 ? 'player' : 'players'} you believe ${required === 1 ? 'is' : 'are'} in the minority.</p>
+                      </div>
+                      <span class="pill pill-subtle mono tabular">${playerClient.voteSelection.length} / ${required}</span>
+                    </div>
+                    <div class="grid-2">${candidateCards}</div>
+                    <div style="display:flex;justify-content:flex-end;">
+                      <button id="btn-cast-ballot" type="button" ${playerClient.voteSelection.length === required ? '' : 'disabled'} class="btn btn-primary btn-md">
+                        Lock In Secret Vote &rarr;
+                      </button>
+                    </div>`}
+              </div>
+
+              <div class="card stack-sm">
+                <h3>Clue Board Reference</h3>
+                ${renderClueBoardHtml(v.players, v.clueOrder, v.clues, true)}
+              </div>
+            </section>
+          `;
+
+          document.getElementById('btn-toggle-peek').addEventListener('click', () => {
+            playerClient.peekWordOpen = !playerClient.peekWordOpen;
+            render();
+          });
+
+          if (!v.youHaveVoted) {
+            container.querySelectorAll('[data-p-vote]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const id = Number(btn.dataset.pVote);
+                if (playerClient.voteSelection.includes(id)) {
+                  playerClient.voteSelection = playerClient.voteSelection.filter((x) => x !== id);
+                } else if (playerClient.voteSelection.length < required) {
+                  playerClient.voteSelection.push(id);
+                } else if (required === 1) {
+                  playerClient.voteSelection = [id];
+                }
+                render();
+              });
+            });
+
+            document.getElementById('btn-cast-ballot').addEventListener('click', () => {
+              if (playerClient.voteSelection.length !== required) return;
+              playerSend({
+                type: isTiebreak ? 'cast-runoff' : 'cast-vote',
+                targets: playerClient.voteSelection.slice()
+              });
+            });
+          }
+        } else if (v.phase === 'results' && v.results) {
+          renderResultsShared(container, {
+            roundNumber: v.roundNumber,
+            winner: v.results.winner,
+            majorityWord: v.results.majorityWord,
+            minorityWord: v.results.minorityWord,
+            players: v.players,
+            assignmentsMap: (p) => p.group,
+            clues: v.clues,
+            eliminatedIds: v.results.eliminatedIds,
+            survivingMinorityIds: v.results.survivingMinorityIds,
+            voteTallies: (p) => p.votes ?? 0,
+            yourGroup: v.yourGroup,
+            isGm: false
+          });
+        }
+
+        document.getElementById('btn-player-reconnect')?.addEventListener('click', () => {
+          connectAsPlayer(playerClient.roomCode, playerClient.name);
         });
       }
 
+      // --- Main Render ---
       function render() {
         renderHeaderAndStepper();
         const main = document.getElementById('main-content');
-        switch (state.phase) {
-          case 'lobby': renderLobby(main); break;
-          case 'setup': renderSetup(main); break;
-          case 'deal': renderDeal(main); break;
-          case 'clues': renderClues(main); break;
-          case 'vote': renderVote(main); break;
-          case 'results': renderResults(main); break;
+        if (app.mode === 'landing') renderLanding(main);
+        else if (app.mode === 'player-join') renderPlayerJoin(main);
+        else if (app.mode === 'gm') renderGmView(main);
+        else if (app.mode === 'player') renderPlayerView(main);
+      }
+
+      // Check URL ?room=XXXX invite param on load
+      const params = new URLSearchParams(window.location.search);
+      const invitedRoom = (params.get('room') || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (invitedRoom.length >= 4) {
+        app.inviteRoomCode = invitedRoom.slice(0, 6);
+        playerClient.roomCode = app.inviteRoomCode;
+        app.mode = 'player-join';
+      }
+
+      // Mobile reliability: auto-reconnect when phone wakes from sleep or regains network
+      function tryAutoReconnect() {
+        if (app.mode === 'player' && playerClient.status === 'reconnecting' && playerClient.roomCode && playerClient.name) {
+          connectAsPlayer(playerClient.roomCode, playerClient.name, playerClient.token);
+        }
+        if (app.mode === 'gm' && gm.peer && gm.peer.disconnected && !gm.peer.destroyed) {
+          try { gm.peer.reconnect(); } catch (_) {}
         }
       }
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') tryAutoReconnect();
+      });
+      window.addEventListener('online', tryAutoReconnect);
+
+      setInterval(() => {
+        if (app.mode === 'player' && playerClient.status === 'connected' && playerClient.transport) {
+          try { playerSend({ type: 'ping' }); } catch (_) {}
+        }
+      }, 10000);
+
+      window.addEventListener('beforeunload', () => {
+        if (app.mode === 'player' && playerClient.transport) {
+          try { playerSend({ type: 'leave' }); } catch (_) {}
+        }
+      });
 
       render();
     })();
